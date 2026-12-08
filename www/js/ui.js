@@ -1,7 +1,8 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
-import { S, on, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
+import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, CALLS, fmtAge } from './canvas.js';
+import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
@@ -94,7 +95,7 @@ $('#btnOpenMap').onclick = async () => {
 };
 
 // ---------- ferramentas ----------
-const TOOL_KEYS = { r: 'rect', c: 'call', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+const TOOL_KEYS = { r: 'rect', c: 'mark', f: 'mark', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
 $('#nextLabel').value = S.nextLabel = store.get('nextLabel', '');
 $('#nextLabel').oninput = (e) => { S.nextLabel = e.target.value; store.set('nextLabel', S.nextLabel); };
 hooks.onUnitPlaced = () => {
@@ -103,21 +104,96 @@ hooks.onUnitPlaced = () => {
 };
 $('#showLabels').checked = S.showLabels = store.get('showLabels', true);
 $('#showLabels').onchange = (e) => { S.showLabels = e.target.checked; store.set('showLabels', S.showLabels); redraw(); };
-function updateCallUI() {
+// ---- tempos do apoio de fogo (editáveis) ----
+S.timing = store.get('timing', TIMING_DEFAULT);
+const timingInputs = { '#tArtyD': ['arty', 'delay'], '#tArtyL': ['arty', 'dur'], '#tAirD': ['air', 'delay'], '#tAirL': ['air', 'dur'] };
+for (const [sel, [k, f]] of Object.entries(timingInputs)) {
+  $(sel).value = S.timing[k][f];
+  $(sel).onchange = () => { S.timing[k][f] = Math.max(f === 'dur' ? 1 : 0, +$(sel).value || 0); $(sel).value = S.timing[k][f]; store.set('timing', S.timing); };
+}
+
+// ---- ordens / sinais / apoio ----
+function buildOrders() {
+  const chip = (id) => `<button class="oc ${S.tool === 'mark' && S.markType === id ? 'on' : ''}" data-m="${id}"><img src="${markIconUrl(id)}" alt=""><span>${esc(MARKS[id].name)}</span></button>`;
+  $('#ordGrid').innerHTML = Object.keys(MARKS).filter((k) => MARKS[k].group === 'order').map(chip).join('');
+  $('#sigGrid').innerHTML = Object.keys(MARKS).filter((k) => MARKS[k].group === 'signal').map(chip).join('');
+  $$('#ordGrid .oc,#sigGrid .oc').forEach((b) => (b.onclick = () => { S.markType = b.dataset.m; setTool('mark'); if (mobile()) $('#panel').classList.add('collapsed'); }));
   $('#callArty').classList.toggle('on', S.tool === 'call' && S.callType === 'arty');
   $('#callAir').classList.toggle('on', S.tool === 'call' && S.callType === 'air');
-  $('#callHelp').textContent = S.tool !== 'call' ? 'Escolha o tipo e marque no mapa. Todos na sala são avisados na hora.' : S.callType === 'air' ? 'Arraste no mapa: do ponto de entrada até o fim da rajada.' : 'Toque no alvo (arraste para definir o raio).';
+  $('#callHelp').textContent = 'Marque onde vai cair: aparece a contagem até começar e o tempo restante; some sozinho ao terminar.';
 }
-$('#callArty').onclick = () => { S.callType = 'arty'; setTool('call'); };
-$('#callAir').onclick = () => { S.callType = 'air'; setTool('call'); };
+$('#callArty').onclick = () => { S.callType = 'arty'; setTool('call'); if (mobile()) $('#panel').classList.add('collapsed'); };
+$('#callAir').onclick = () => { S.callType = 'air'; setTool('call'); if (mobile()) $('#panel').classList.add('collapsed'); };
+function toolHintText(t) {
+  if (t === 'mark') { const d = MARKS[S.markType]; return d ? (d.two ? d.name : 'Toque no mapa: ' + d.name) : ''; }
+  if (t === 'call') return S.callType === 'air' ? 'Rajada aérea: arraste da entrada até o fim' : 'Artilharia: toque no alvo (arraste = raio)';
+  if (t === 'unit') return 'Toque no mapa para colocar (arraste = direção)';
+  if (t === 'pan') return 'Arraste para mover o mapa';
+  return '';
+}
 function setTool(t) {
-  S.tool = t; updateCallUI();
-  $$('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  S.tool = t;
+  $$('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === t || (t === 'call' && b.dataset.tool === 'mark')));
   $('#stage').style.cursor = t === 'pan' ? 'grab' : t === 'select' ? 'default' : 'crosshair';
-  updateRO();
+  const h = toolHintText(t); $('#toolHint').hidden = !h; $('#toolHint').textContent = h;
+  buildOrders(); updateRO(); closeCtx();
 }
-$$('#tools button').forEach((b) => (b.onclick = () => { setTool(b.dataset.tool); if (b.dataset.tool === 'unit') showTab('icons'); }));
-function updateRO() { $('#roBadge').hidden = canEdit(); $('#roBadge').textContent = '👁 Somente leitura (chamados 📡 liberados)'; }
+$$('#tools button').forEach((b) => (b.onclick = () => {
+  const t = b.dataset.tool;
+  if (t === 'mark') { if (S.tool !== 'mark' && S.tool !== 'call') showTab('orders'); setTool('mark'); return; }
+  setTool(t); if (t === 'unit') showTab('units');
+}));
+function updateRO() { $('#roBadge').hidden = canEdit(); $('#roBadge').textContent = '👁 Somente leitura — ordens, sinais e chamados continuam liberados'; }
+
+// ---- limpar tudo ----
+function clearAll() {
+  if (!canEdit()) return toast('Somente leitura: peça ao host para liberar a edição');
+  const n = S.objects.size; if (!n) return toast('Não há nada para limpar');
+  if (!confirm(`Apagar TODAS as ${n} marcações (unidades, desenhos, ordens e chamados)?${S.connected ? ' Isso vale para todos na sala.' : ''} Dá para desfazer com ↶.`)) return;
+  commit([...S.objects.keys()].map((id) => ({ a: 'del', id }))); S.sel = new Set(); renderInspector(true); toast('Tudo limpo (↶ desfaz)');
+}
+$('#btnClear').onclick = clearAll; $('#btnClear2').onclick = clearAll;
+
+// ---- menu de contexto (clique direito / segurar o dedo) ----
+let ctxT = 0;
+function closeCtx() { const c = $('#ctx'); if (c) c.hidden = true; }
+function ctxBtn(img, text, fn) { const b = document.createElement('button'); b.innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<span>${esc(text)}</span>`; b.onclick = () => { if (performance.now() - ctxT < 450) return; closeCtx(); fn(); }; return b; }
+hooks.onContext = (sx, sy, mx, my, hit) => {
+  const c = $('#ctx'); c.innerHTML = ''; ctxT = performance.now();
+  const add = (el) => c.appendChild(el), head = (t) => { const d = document.createElement('div'); d.className = 'ch'; d.textContent = t; add(d); };
+  head('Quadrante ' + gridRef(mx, my));
+  if (hit) {
+    head('Objeto selecionado');
+    add(ctxBtn('', 'Editar', () => { S.sel = new Set([hit.id]); redraw(); renderInspector(true); showTab('obj'); }));
+    if (canEdit() || hit.k === 'call' || hit.k === 'mark') add(ctxBtn('', 'Excluir', () => { commit([{ a: 'del', id: hit.id }]); S.sel.delete(hit.id); renderInspector(true); }));
+    c.appendChild(document.createElement('hr'));
+  }
+  head('Ordens (1 min)');
+  const g = document.createElement('div'); g.className = 'cgrid';
+  for (const id of ['move', 'hold', 'attack', 'fall', 'rally', 'scout']) g.appendChild(ctxBtn(markIconUrl(id), MARKS[id].short[0] + MARKS[id].short.slice(1).toLowerCase(), () => placeMark(id, mx, my)));
+  add(g);
+  head('Apoio de fogo');
+  add(ctxBtn(markIconUrl('req_arty'), 'Pedir artilharia aqui', () => placeMark('req_arty', mx, my)));
+  add(ctxBtn(markIconUrl('req_air'), 'Pedir rajada aérea aqui', () => placeMark('req_air', mx, my)));
+  add(ctxBtn('', '▸ Chamar artilharia (alvo aqui)', () => placeCall('arty', mx, my, 0, 0, 30)));
+  add(ctxBtn('', '▸ Chamar rajada aérea (arraste)', () => { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }));
+  head('Sinais de inimigo');
+  add(ctxBtn(markIconUrl('enemy'), 'Inimigo aqui', () => placeMark('enemy', mx, my)));
+  add(ctxBtn(markIconUrl('enemy_from'), 'Inimigos vieram de… (arraste)', () => { S.markType = 'enemy_from'; setTool('mark'); }));
+  c.appendChild(document.createElement('hr'));
+  add(ctxBtn('', 'Ping neste ponto', () => { addPing(mx, my, S.color, S.me.name); hooks.onPing(mx, my); }));
+  if (canEdit()) {
+    add(ctxBtn(iconUri(S.icon, S.color), 'Colocar unidade aqui', () => {
+      const o = { id: uid(), k: 'unit', x: +mx.toFixed(1), y: +my.toFixed(1), icon: S.icon, color: S.color, size: S.opts.size, rot: null, label: S.nextLabel || '', owner: '', note: '' };
+      commit([{ a: 'set', o }]); hooks.onUnitPlaced && hooks.onUnitPlaced(o); S.sel = new Set([o.id]); redraw(); renderInspector(true);
+    }));
+    add(ctxBtn('', 'Texto aqui…', async () => { const t = await askText('Texto no mapa', ''); if (t) commit([{ a: 'set', o: { id: uid(), k: 'text', x: mx, y: my, text: t, size: S.opts.fontSize, color: S.color } }]); }));
+  }
+  c.hidden = false;
+  const st = $('#stage').getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
+  c.style.left = Math.max(8, Math.min(sx, st.width - w - 8)) + 'px'; c.style.top = Math.max(8, Math.min(sy, st.height - h - 8)) + 'px';
+};
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ctx')) closeCtx(); }, true);
 
 // ---------- painel: abas ----------
 const mobile = () => matchMedia('(max-width:760px)').matches;
@@ -206,7 +282,7 @@ const selKey = () => [...S.sel].sort().join(',');
 function selObjs() { return [...S.sel].map((id) => S.objects.get(id)).filter(Boolean); }
 let snap = null;
 function editField(id, patch, final) {
-  const cur = S.objects.get(id); if (!cur || !(canEdit() || cur.k === 'call')) return;
+  const cur = S.objects.get(id); if (!cur || !(canEdit() || cur.k === 'call' || cur.k === 'mark')) return;
   if (!snap || snap.id !== id) snap = { id, before: clone(cur) };
   live([{ a: 'set', o: { ...clone(cur), ...patch } }]);
   if (final) { const after = clone(S.objects.get(id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: snap.before }]); snap = null; }
@@ -230,11 +306,12 @@ function renderInspector(force) {
       <div class="row"><label>Tamanho<span class="inline"><input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"><input type="number" data-f="size" min="0.05" max="5" step="0.05" value="${+(o.size || 1).toFixed(2)}" style="width:72px"></span></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
-    } else if (o.k === 'call') {
-      const def = CALLS[o.type] || CALLS.arty;
-      h += `<p><b style="color:${def.color}">${def.name}</b> · ${gridRef(o.x, o.y)}<br><small class="hint">por ${esc(o.by_name || '—')} · ${o.status === 'done' ? 'executado' : 'há ' + fmtAge(Date.now() - (o.t || Date.now()))}</small></p>
-      <label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>
-      <div class="row"><button id="cDone">${o.status === 'done' ? '↺ Reativar' : '✔ Marcar como executado'}</button><button id="cDel" class="danger">Cancelar chamado</button></div>`;
+    } else if (o.k === 'call' || o.k === 'mark') {
+      const call = o.k === 'call', def = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], n = now(), left = Math.max(0, endTime(o) - n);
+      const st = call ? (n - o.t < (o.delay || 0) ? 'chega em ' + fmtAge((o.delay || 0) - (n - o.t)) : 'ativa, faltam ' + fmtAge(left)) : 'some em ' + fmtAge(left);
+      h += `<p><b style="color:${def.color || '#fff'}">${esc(call ? def.name : def.name)}</b> · ${gridRef(o.x, o.y)}<br><small class="hint">por ${esc(o.by_name || '—')} · ${st}</small></p>`;
+      if (call) h += `<label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>`;
+      h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="primary">📡 Atender: chamar agora</button>' : ''}<button id="cDel" class="danger">Remover</button></div>`;
     } else if (o.k === 'text') {
       h += `<label class="field">Texto<textarea data-f="text" rows="2">${esc(o.text)}</textarea></label><div class="row"><label>Tamanho<input type="range" data-f="size" min="10" max="48" step="1" value="${o.size || 16}"></label></div>`;
     } else if (o.k === 'line') {
@@ -245,10 +322,10 @@ function renderInspector(force) {
       <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div><p class="hint">Arraste a alça branca para redimensionar a área (círculo: borda; quadrado: canto inferior direito).</p>`;
     }
   } else h += `<p class="hint">${objs.length} objetos selecionados. Arraste para mover todos juntos. Use as cores acima para recolorir.</p>`;
-  if (objs.length === 1 && objs[0].k === 'call') h += '';
+  if (objs.length === 1 && (objs[0].k === 'call' || objs[0].k === 'mark')) h += '';
   else h += `<div class="row"><button id="iDup">⧉ Duplicar</button><button id="iCenter">◎ Centralizar</button><button id="iDel" class="danger">🗑 Excluir</button></div>`;
   el.innerHTML = h;
-  if (ro && objs[0].k !== 'call') { $$('input,textarea,button', el).forEach((x) => { if (x.id !== 'iCenter') x.disabled = true; }); }
+  if (ro && objs[0].k !== 'call' && objs[0].k !== 'mark') { $$('input,textarea,button', el).forEach((x) => { if (x.id !== 'iCenter') x.disabled = true; }); }
 
   $$('[data-f]', el).forEach((inp) => {
     const f = inp.dataset.f, id = objs[0].id;
@@ -262,7 +339,11 @@ function renderInspector(force) {
   $$('#inspIcons .ib', el).forEach((b) => (b.onclick = () => { editField(objs[0].id, { icon: b.dataset.i }, true); renderInspector(true); }));
   if ($('#iDel', el)) { $('#iDel', el).onclick = deleteSelection; $('#iDup', el).onclick = duplicateSelection; $('#iCenter', el).onclick = () => centerSel(); }
   if ($('#cDel', el)) $('#cDel', el).onclick = () => { const id = objs[0].id; commit([{ a: 'del', id }]); S.sel = new Set(); renderInspector(true); };
-  if ($('#cDone', el)) $('#cDone', el).onclick = () => { const o = clone(objs[0]); o.status = o.status === 'done' ? 'active' : 'done'; commit([{ a: 'set', o }]); renderInspector(true); };
+  if ($('#cAtend', el)) $('#cAtend', el).onclick = () => {
+    const o = objs[0]; commit([{ a: 'del', id: o.id }]); S.sel = new Set();
+    if (o.type === 'req_arty') placeCall('arty', o.x, o.y, 0, 0, 30); else { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }
+    renderInspector(true);
+  };
 }
 function deleteSelection() {
   if (!canEdit() || !S.sel.size) return;
@@ -291,8 +372,13 @@ hooks.onSelect = (open, placed) => {
 let listT;
 function renderList() {
   const only = $('#onlyMine').checked, me = S.me.name;
-  const calls = listObjects().filter((o) => o.k === 'call').sort((a, b) => (b.t || 0) - (a.t || 0));
-  const callsHtml = calls.length ? '<div class="hint">📡 Chamados</div><div class="ulist">' + calls.map((o) => { const d = CALLS[o.type] || CALLS.arty; return `<div class="it" data-call="${o.id}" style="border-color:${d.color}"><div style="font-size:22px">${o.type === 'air' ? '✈' : '💥'}</div><div><b style="color:${d.color}">${d.name}</b> · ${gridRef(o.x, o.y)}<br><small>${esc(o.by_name || '')} · ${o.status === 'done' ? 'executado' : 'há ' + fmtAge(Date.now() - (o.t || Date.now()))}</small></div></div>`; }).join('') + '</div><hr style="border-color:#374030">' : '';
+  const n = now();
+  const live_ = listObjects().filter((o) => (o.k === 'call' || o.k === 'mark') && !isExpired(o, n)).sort((a, b) => (b.t || 0) - (a.t || 0));
+  const callsHtml = live_.length ? '<div class="hint">Ativos agora</div><div class="ulist">' + live_.map((o) => {
+    const call = o.k === 'call', d = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], left = endTime(o) - n;
+    const st = call ? (n - o.t < (o.delay || 0) ? 'chega em ' + fmtAge((o.delay || 0) - (n - o.t)) : 'faltam ' + fmtAge(left)) : 'some em ' + fmtAge(left);
+    return `<div class="it" data-call="${o.id}" style="border-color:${d.color}">${call ? `<div style="font-size:22px;width:32px;text-align:center">${o.type === 'air' ? '✈' : '💥'}</div>` : `<img src="${markIconUrl(o.type)}" alt="">`}<div><b style="color:${d.color}">${esc(d.name)}</b> · ${gridRef(o.x, o.y)}<br><small>${esc(o.by_name || '')} · ${st}</small></div></div>`;
+  }).join('') + '</div><hr style="border-color:#2c3727">' : '';
   const units = listObjects().filter((o) => o.k === 'unit' && (!only || (me && o.owner === me)))
     .sort((a, b) => (a.owner || '~').localeCompare(b.owner || '~') || (a.label || '').localeCompare(b.label || ''));
   $('#unitList').innerHTML = callsHtml + (units.length ? '<div class="ulist">' + units.map((o) => {
@@ -329,13 +415,25 @@ function onStatus(st, msg) {
 let actx;
 function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.connect(g); g.connect(actx.destination); o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.frequency.setValueAtTime(660, actx.currentTime + 0.12); o.stop(actx.currentTime + 0.26); } catch {} }
 function alertCall(o) {
-  const d = CALLS[o.type] || CALLS.arty;
-  toast(`📡 ${o.by_name || 'Alguém'} chamou ${d.name} em ${gridRef(o.x, o.y)}`, 5000);
+  const call = o.k === 'call', d = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type]; if (!d) return;
+  const verb = call ? 'chamou' : o.type.startsWith('enemy') ? 'sinalizou' : 'ordenou';
+  toast(`${call ? '📡' : o.type.startsWith('enemy') ? '⚠' : '🚩'} ${o.by_name || 'Alguém'} ${verb}: ${d.name} (${gridRef(o.x2 !== undefined && o.two ? o.x2 : o.x, o.two ? o.y2 : o.y)})`, 5000);
   beep(); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
-  addPing(o.x, o.y, d.color, '');
+  addPing(o.two ? o.x2 : o.x, o.two ? o.y2 : o.y, d.color, '');
 }
-setInterval(() => { if (document.hidden) return; if (activeTab() === 'list') renderList(); }, 1000);
-hooks.onCallPlaced = () => { if (net.isOpen) toast('Chamado enviado a todos na sala', 2500); };
+// contagem regressiva visível + limpeza dos que já expiraram
+setInterval(() => {
+  const n = now(); let live = false, gone = false;
+  for (const [id, o] of S.objects) {
+    if (o.k !== 'call' && o.k !== 'mark') continue;
+    if (n > endTime(o) + 2000) { S.objects.delete(id); S.sel.delete(id); gone = true; } else live = true;
+  }
+  if (gone) { emit('objects'); renderInspector(true); }
+  if (live || gone) redraw();
+  if (!document.hidden && activeTab() === 'list') renderList();
+  if (!document.hidden && activeTab() === 'obj' && S.sel.size === 1) { const o = selObjs()[0]; if (o && (o.k === 'call' || o.k === 'mark')) renderInspector(true); }
+}, 1000);
+hooks.onCallPlaced = () => { if (net.isOpen) toast('Enviado a todos na sala', 1800); };
 function sendOps(ops) { if (!net.isOpen) return; net.send({ t: 'ops', ops }); }
 on('local-ops', (ops) => {
   if (!net.isOpen) return;
@@ -349,7 +447,7 @@ async function onMessage(m) {
     case 'welcome': return onWelcome(m);
     case 'icon': registerIcon(m.icon); saveIcons(); buildPalette(); redraw(); break;
     case 'ops': {
-      const fresh = m.ops.filter((op) => op.a === 'set' && op.o.k === 'call' && !S.objects.has(op.o.id) && !S.tomb.has(op.o.id) && Date.now() - (op.o.t || 0) < 30000).map((op) => op.o);
+      const fresh = m.ops.filter((op) => op.a === 'set' && (op.o.k === 'call' || op.o.k === 'mark') && !S.objects.has(op.o.id) && !S.tomb.has(op.o.id) && now() - (op.o.t || 0) < 15000).map((op) => op.o);
       applyOps(m.ops); redraw(); fresh.forEach(alertCall); break;
     }
     case 'users': S.users = m.users; $('#netTxt').textContent = `Sala ${S.room} · ${S.users.length}`; renderRoom(); if (activeTab() === 'obj') renderInspector(true); break;
@@ -363,6 +461,7 @@ async function onMessage(m) {
 }
 async function onWelcome(m) {
   const rejoin = S.room === cfg.room && S.joined;
+  if (m.now) S.clockOffset = m.now - Date.now();
   S.isHost = m.host; S.guestEdit = m.guestEdit; S.users = m.users; S.connected = true;
   const prevRoom = S.room; S.room = cfg.room; S.joined = true;
   (m.icons || []).forEach((i) => registerIcon(i)); if ((m.icons || []).length) { saveIcons(); buildPalette(); }

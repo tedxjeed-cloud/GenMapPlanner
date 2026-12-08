@@ -71,7 +71,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
         for (const [w2, c] of r.clients) if (c.id === me.id) { r.clients.delete(w2); try { w2.close(); } catch {} }
         r.clients.set(ws, me);
         send(ws, {
-          t: 'welcome', fresh, host: me.id === r.hostId, guestEdit: r.guestEdit, map: r.map,
+          t: 'welcome', now: Date.now(), fresh, host: me.id === r.hostId, guestEdit: r.guestEdit, map: r.map,
           icons: [...r.icons.values()], objects: [...r.objects.values()], tomb: [...r.tomb.entries()], users: usersOf(r),
         });
         broadcast(r, { t: 'users', users: usersOf(r) }, ws);
@@ -85,7 +85,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
         case 'ops': {
           if (!Array.isArray(m.ops)) return;
           if (!isHost && !room.guestEdit) {
-            const callOnly = m.ops.every((op) => (op.a === 'set' && op.o && op.o.k === 'call') || (op.a === 'del' && room.objects.get(op.id) && room.objects.get(op.id).k === 'call'));
+            const callOnly = m.ops.every((op) => (op.a === 'set' && op.o && (op.o.k === 'call' || op.o.k === 'mark')) || (op.a === 'del' && room.objects.get(op.id) && ['call', 'mark'].includes(room.objects.get(op.id).k)));
             if (!callOnly) return send(ws, { t: 'denied' });
           }
           for (const op of m.ops) {
@@ -143,6 +143,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
   const hb = setInterval(() => {
     for (const ws of wss.clients) { if (!ws.isAlive) { ws.terminate(); continue; } ws.isAlive = false; ws.ping(); }
     const now = Date.now();
+    for (const r of rooms.values()) for (const [id, o] of r.objects) if ((o.k === 'call' || o.k === 'mark') && now > (o.t || 0) + (o.ttl || 60000) + (o.delay || 0) + (o.dur || 0) + 300000) { r.objects.delete(id); r.tomb.set(id, o.rev || 0); }
     for (const [code, r] of rooms) if (!r.clients.size && now - r.last > 6 * 3600e3) rooms.delete(code);
   }, 30000);
 

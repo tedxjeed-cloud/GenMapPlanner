@@ -21,11 +21,15 @@ export const S = {
   opts: { arrow: true, dash: false, width: 4, size: 1, fontSize: 16 },
   grid: false,
   callType: 'arty',
+  markType: 'move',
+  clockOffset: 0,
+  timing: { arty: { delay: 15, dur: 30 }, air: { delay: 10, dur: 15 } },
   nextLabel: '',
   showLabels: true,
 };
 
 let lastRev = 0;
+export const now = () => Date.now() + S.clockOffset;
 export const nextRev = () => (lastRev = Math.max(Date.now(), lastRev + 1));
 export const uid = () => (S.me.id || 'x').slice(0, 4) + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
 const clone = (o) => JSON.parse(JSON.stringify(o));

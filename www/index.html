@@ -3,72 +3,129 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#161b14">
+<meta name="theme-color" content="#0f1410">
 <title>MapGen Planner</title>
 <link rel="icon" href="icon-192.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+ <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
+ <symbol id="i-pan" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
+ <symbol id="i-unit" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+ <symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></symbol>
+ <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
+ <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+ <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol>
+ <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
+ <symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M13 19h7"/></symbol>
+ <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10" opacity=".45"/></symbol>
+ <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-3 4 3 4H5"/></symbol>
+ <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -4)"/></symbol>
+ <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -4)"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></symbol>
+ <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+</defs></svg>
 <div id="app">
   <header id="top">
-    <div class="brand">◈ <span>MapGen Planner</span></div>
-    <button id="btnMap" title="Mapa e resolução">🗺 <span id="mapName">Mapa</span></button>
+    <div class="brand"><span class="logo">◈</span><span class="bn">MapGen <b>Planner</b></span></div>
+    <button id="btnMap" class="btn" title="Mapa e resolução"><svg class="ico"><use href="#i-map"/></svg><span id="mapName" class="trunc">Mapa</span></button>
     <span class="sp"></span>
-    <button id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
-    <button id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
-    <button id="btnGrid" title="Grade de coordenadas">▦</button>
-    <button id="btnShare" title="Salvar / carregar / compartilhar plano">💾<span class="hide-m"> Plano</span></button>
-    <button id="btnNet" class="chip off" title="Sala / conexão">● <span id="netTxt">Offline</span></button>
+    <div class="grp">
+      <button id="btnUndo" class="btn ib2" title="Desfazer (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg></button>
+      <button id="btnRedo" class="btn ib2" title="Refazer (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg></button>
+      <button id="btnGrid" class="btn ib2" title="Grade de coordenadas"><svg class="ico"><use href="#i-grid"/></svg></button>
+    </div>
+    <button id="btnShare" class="btn" title="Salvar / carregar / compartilhar plano"><svg class="ico"><use href="#i-save"/></svg><span class="hide-m">Plano</span></button>
+    <button id="btnClear" class="btn warn" title="Limpar tudo (todas as marcações)"><svg class="ico"><use href="#i-trash"/></svg><span class="hide-m">Limpar tudo</span></button>
+    <button id="btnNet" class="chip off" title="Sala / conexão"><i class="dot"></i><span id="netTxt">Offline</span></button>
   </header>
 
   <div id="main">
-    <nav id="tools">
-      <button data-tool="select" title="Selecionar / mover (V)">↖</button>
-      <button data-tool="pan" title="Arrastar mapa (H)">✋</button>
-      <button data-tool="unit" title="Colocar unidade (U)">📍</button>
-      <button data-tool="draw" title="Mão livre (P)">✏️</button>
-      <button data-tool="line" title="Linha (L)">╱</button>
-      <button data-tool="arrow" title="Seta de movimento (A)">➜</button>
-      <button data-tool="circle" title="Área circular (O)">◯</button>
-      <button data-tool="rect" title="Área quadrada/retangular (R)">▢</button>
-      <button data-tool="text" title="Texto (T)">T</button>
-      <button data-tool="erase" title="Borracha (E)">🧽</button>
-      <button data-tool="call" title="Chamado: artilharia / rajada aérea (C)">📡</button>
-      <button data-tool="ping" title="Chamar atenção no mapa (G)">📣</button>
+    <nav id="tools" aria-label="Ferramentas">
+      <button data-tool="select" title="Selecionar / mover (V)"><svg class="ico"><use href="#i-select"/></svg></button>
+      <button data-tool="pan" title="Arrastar mapa (H) — ou use dois dedos"><svg class="ico"><use href="#i-pan"/></svg></button>
+      <i class="sepv"></i>
+      <button data-tool="unit" title="Colocar unidade (U)"><svg class="ico"><use href="#i-unit"/></svg></button>
+      <button data-tool="mark" title="Ordens e sinais (clique direito também abre)"><svg class="ico"><use href="#i-flag"/></svg></button>
+      <i class="sepv"></i>
+      <button data-tool="draw" title="Mão livre (P)"><svg class="ico"><use href="#i-draw"/></svg></button>
+      <button data-tool="line" title="Linha (L)"><svg class="ico"><use href="#i-line"/></svg></button>
+      <button data-tool="arrow" title="Seta de movimento (A)"><svg class="ico"><use href="#i-arrow"/></svg></button>
+      <button data-tool="circle" title="Área circular (O)"><svg class="ico"><use href="#i-circle"/></svg></button>
+      <button data-tool="rect" title="Área quadrada (R)"><svg class="ico"><use href="#i-rect"/></svg></button>
+      <button data-tool="text" title="Texto (T)"><svg class="ico"><use href="#i-text"/></svg></button>
+      <i class="sepv"></i>
+      <button data-tool="erase" title="Borracha (E)"><svg class="ico"><use href="#i-erase"/></svg></button>
+      <button data-tool="ping" title="Chamar atenção no mapa (G)"><svg class="ico"><use href="#i-ping"/></svg></button>
     </nav>
 
     <div id="stage">
       <canvas id="cv"></canvas>
+      <div id="toolHint" hidden></div>
       <div id="zoomCtl">
-        <button id="zIn">+</button><button id="zOut">−</button><button id="zFit" title="Ajustar à tela">⛶</button>
+        <button id="zIn" class="btn ib2">+</button><button id="zOut" class="btn ib2">−</button><button id="zFit" class="btn ib2" title="Ajustar à tela">⛶</button>
       </div>
-      <div id="roBadge" hidden>👁 Somente leitura</div>
+      <div id="roBadge" hidden></div>
       <div id="busy" hidden><div class="spin"></div><span id="busyTxt">Processando mapa…</span></div>
+      <div id="ctx" class="ctx" hidden></div>
     </div>
 
     <aside id="panel">
       <div class="tabs">
-        <button data-tab="icons" class="on">Ícones</button>
+        <button data-tab="units" class="on">Unidades</button>
+        <button data-tab="orders">Ordens</button>
+        <button data-tab="draw">Desenho</button>
         <button data-tab="obj">Objeto</button>
-        <button data-tab="list">Posições</button>
+        <button data-tab="list">Lista</button>
         <button data-tab="room">Sala</button>
-        <button id="panelToggle" class="only-m" title="Recolher / abrir painel" aria-label="Recolher painel">▾</button>
+        <button id="panelToggle" class="only-m" title="Recolher / abrir painel" aria-label="Recolher painel"><svg class="ico"><use href="#i-chev"/></svg></button>
       </div>
+      <div class="colorbar"><div class="row colors" id="colorRow"></div></div>
       <div class="tabbody">
-        <section id="tab-icons">
-          <div class="callbox"><div class="hint" style="margin:0 0 4px">📡 Chamados em tempo real</div>
-            <div class="row" style="margin-bottom:4px"><button id="callArty" class="callbtn">💥 Artilharia</button><button id="callAir" class="callbtn">✈ Rajada aérea</button></div>
-            <div class="hint" id="callHelp" style="margin:0"></div></div>
-          <div class="row colors" id="colorRow"></div>
-          <div class="row"><label>Nome dos próximos ícones <input id="nextLabel" maxlength="30" placeholder="Ex.: Alpha-1 (numera sozinho)" autocomplete="off"></label><label class="chk"><input type="checkbox" id="showLabels" checked> mostrar nomes no mapa</label></div>
-          <div class="row"><label>Tamanho do ícone <span class="inline"><input type="range" id="optSize" min="0.1" max="2" step="0.05" value="0.35"><input type="number" id="optSizeNum" min="0.05" max="5" step="0.05" value="0.35" style="width:72px" title="Digite o valor"></span></label></div>
-          <div class="row">
-            <label>Linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label>
-            <label class="chk"><input type="checkbox" id="optDash"> tracejado</label>
-          </div>
-          <button id="btnAddIcon" class="wide" style="margin-bottom:6px">＋ Adicionar ícone</button>
+        <section id="tab-units">
+          <div class="row"><label class="grow">Nome dos próximos ícones <input id="nextLabel" maxlength="30" placeholder="Ex.: Alpha-1 (numera sozinho)" autocomplete="off"></label><label class="chk"><input type="checkbox" id="showLabels" checked> mostrar nomes</label></div>
+          <div class="row"><label class="grow">Tamanho do ícone <span class="inline"><input type="range" id="optSize" min="0.1" max="2" step="0.05" value="0.35"><input type="number" id="optSizeNum" min="0.05" max="5" step="0.05" value="0.35" class="num" title="Digite o valor"></span></label></div>
+          <button id="btnAddIcon" class="btn wide">＋ Adicionar ícone próprio</button>
           <div id="palette"></div>
         </section>
+
+        <section id="tab-orders" hidden>
+          <div class="card">
+            <h4>Ordens para a equipe <small>somem em 1 min</small></h4>
+            <div class="chips" id="ordGrid"></div>
+            <p class="hint">Toque numa ordem e depois no mapa. Todos veem o ícone com contagem regressiva. <b>Dica:</b> clique direito (ou segure o dedo) no mapa abre um menu rápido.</p>
+          </div>
+          <div class="card">
+            <h4>Sinais de inimigo <small>somem em 1 min · tamanho 0,20</small></h4>
+            <div class="chips" id="sigGrid"></div>
+          </div>
+          <div class="card">
+            <h4>Apoio de fogo <small>para o radioman</small></h4>
+            <div class="row"><button id="callArty" class="btn callbtn">Artilharia</button><button id="callAir" class="btn callbtn">Rajada aérea</button></div>
+            <p class="hint" id="callHelp"></p>
+            <details><summary>Tempos (segundos) — estimados, ajuste ao jogo</summary>
+              <div class="tgrid">
+                <label>Artilharia: chega em <input type="number" id="tArtyD" min="0" max="600" class="num"></label>
+                <label>Artilharia: dura <input type="number" id="tArtyL" min="1" max="600" class="num"></label>
+                <label>Rajada: chega em <input type="number" id="tAirD" min="0" max="600" class="num"></label>
+                <label>Rajada: dura <input type="number" id="tAirL" min="1" max="600" class="num"></label>
+              </div>
+              <p class="hint">O marcador mostra a contagem até começar e, depois, o tempo que falta; ao acabar, some sozinho do mapa.</p>
+            </details>
+          </div>
+        </section>
+
+        <section id="tab-draw" hidden>
+          <div class="row"><label class="grow">Espessura da linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label><label class="chk"><input type="checkbox" id="optDash"> tracejado</label></div>
+          <p class="hint">Use as ferramentas da barra lateral: mão livre, linha, seta, círculo, quadrado e texto. A cor vem da paleta acima. Para mover/editar, use ↖ e toque no desenho.</p>
+          <div class="row"><button id="btnClear2" class="btn warn wide">Limpar tudo</button></div>
+        </section>
+
         <section id="tab-obj" hidden><div id="inspector"></div></section>
         <section id="tab-list" hidden>
           <div class="row"><label class="chk"><input type="checkbox" id="onlyMine"> só as minhas posições</label></div>

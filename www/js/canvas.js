@@ -1,5 +1,6 @@
 // Canvas do mapa: render, zoom/pan, ferramentas de desenho e interação por toque/mouse.
-import { S, commit, live, pushUndo, uid, canEdit, clone, on, emit } from './state.js';
+import { S, commit, live, pushUndo, uid, canEdit, clone, on, emit, now } from './state.js';
+import { MARKS, CALLS, TTL, endTime, isExpired, fmtAge, drawBadge } from './marks.js';
 import { iconImage, HOSTILE } from './icons.js';
 
 let cv, ctx, dpr = 1, W = 0, H = 0;
@@ -10,7 +11,7 @@ const pings = [];
 const cursors = new Map();
 let preview = null; // desenho em andamento
 let spaceDown = false;
-export const hooks = { askText: async () => null, toast: () => {}, onPing: () => {}, onCursor: () => {}, onSelect: () => {}, onViewChange: () => {} };
+export const hooks = { askText: async () => null, toast: () => {}, onPing: () => {}, onCursor: () => {}, onSelect: () => {}, onViewChange: () => {}, onContext: () => {} };
 
 export const getView = () => view;
 export const redraw = () => { dirty = true; };
@@ -95,6 +96,7 @@ function draw() {
   for (const o of objs) if (o.k === 'text') drawText(o);
   for (const o of objs) if (o.k === 'unit') drawUnit(o);
   for (const o of objs) if (o.k === 'call') drawCall(o);
+  for (const o of objs) if (o.k === 'mark') drawMark(o);
   if (preview) drawPreview(preview);
   // cursores remotos
   for (const [id, c] of cursors) {
@@ -148,43 +150,71 @@ export function gridRef(x, y) {
   const i = Math.max(0, Math.min(cols - 1, Math.floor(x / cw))), j = Math.max(0, Math.min(rows - 1, Math.floor(y / ch)));
   return String.fromCharCode(65 + i) + (j + 1);
 }
-export const CALLS = { arty: { name: 'ARTILHARIA', color: '#ff5a2a' }, air: { name: 'RAJADA AÉREA', color: '#ffd23a' } };
-export const fmtAge = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+export { CALLS, fmtAge };
 
 function drawCall(o, ghost) {
-  const def = CALLS[o.type] || CALLS.arty, col = def.color, now = Date.now(), age = now - (o.t || now), done = o.status === 'done';
-  const recent = !ghost && !done && age < 60000, sel = S.sel.has(o.id), ph = (performance.now() % 1400) / 1400;
-  ctx.save(); ctx.globalAlpha = ghost ? 0.75 : done ? 0.45 : 1;
+  const def = CALLS[o.type] || CALLS.arty, col = def.color, n = now(), age = n - (o.t || n), del = o.delay || 0, dur = o.dur ?? 30000;
+  if (!ghost && n > endTime(o)) return;
+  const pending = !ghost && age < del, remain = pending ? del - age : del + dur - age, sel = S.sel.has(o.id), ph = (performance.now() % 1200) / 1200;
+  ctx.save(); ctx.globalAlpha = ghost ? 0.75 : pending ? 0.7 : 1;
   let lx, ly;
   if (o.type === 'air') {
     const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), a = Math.atan2(y2 - y1, x2 - x1), w = Math.max(12, (o.w || 20) * view.s);
     ctx.lineCap = 'round'; ctx.setLineDash([]);
-    ctx.strokeStyle = col + '33'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = col + (pending ? '1f' : '3a'); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.setLineDash([10, 7]); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
     ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
-    const L = 16;
-    ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 2;
+    const L = 16; ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(x2 + Math.cos(a) * 4, y2 + Math.sin(a) * 4); ctx.lineTo(x2 - Math.cos(a - 0.5) * L, y2 - Math.sin(a - 0.5) * L); ctx.lineTo(x2 - Math.cos(a + 0.5) * L, y2 - Math.sin(a + 0.5) * L); ctx.closePath(); ctx.stroke(); ctx.fill();
-    // avião estilizado no início
     ctx.save(); ctx.translate(x1, y1); ctx.rotate(a);
     ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-4, -4); ctx.lineTo(-7, -13); ctx.lineTo(-10, -13); ctx.lineTo(-8, -3); ctx.lineTo(-12, -2); ctx.lineTo(-13, -6); ctx.lineTo(-15, -6); ctx.lineTo(-15, 6); ctx.lineTo(-13, 6); ctx.lineTo(-12, 2); ctx.lineTo(-8, 3); ctx.lineTo(-10, 13); ctx.lineTo(-7, 13); ctx.lineTo(-4, 4); ctx.closePath();
     ctx.fill(); ctx.stroke(); ctx.restore();
-    lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - w / 2 - 8;
-    if (recent) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x1, y1, 8 + ph * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - w / 2 - 22;
+    if (!ghost && !pending) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x2, y2, 8 + ph * 34, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   } else {
     const [x, y] = toScreen(o.x, o.y), r = Math.max(16, (o.r || 30) * view.s);
-    ctx.fillStyle = col + '2e'; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([12, 7]);
+    ctx.fillStyle = col + (pending ? '1c' : '40'); ctx.setLineDash([12, 7]);
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
     ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - r - 6, y); ctx.lineTo(x - 6, y); ctx.moveTo(x + 6, y); ctx.lineTo(x + r + 6, y); ctx.moveTo(x, y - r - 6); ctx.lineTo(x, y - 6); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + r + 6); ctx.stroke();
     ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke();
-    lx = x; ly = y - r - 12;
-    if (recent) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * (0.4 + ph * 0.9), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+    lx = x; ly = y - r - 26;
+    if (!ghost && !pending) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * (0.3 + ph * 0.8), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   }
-  const t1 = (done ? '✔ ' : '') + def.name + ' · ' + gridRef(o.x, o.y), t2 = [o.by_name, ghost ? '' : done ? 'executado' : fmtAge(age)].filter(Boolean).join(' · ');
+  const t1 = def.name + ' · ' + gridRef(o.x, o.y);
+  const t2 = ghost ? '' : (pending ? 'CHEGA EM ' + fmtAge(remain) : 'ATIVA · FALTAM ' + fmtAge(remain)) + (o.by_name ? ' · ' + o.by_name : '');
   label(t1, lx, ly, 13, col, 'center'); if (t2) label(t2, lx, ly + 14, 11, '#fff', 'center');
-  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.strokeRect(lx - 70, ly - 14, 140, 32); ctx.setLineDash([]); }
+  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.strokeRect(lx - 80, ly - 14, 160, 32); ctx.setLineDash([]); }
   ctx.restore();
-  if (recent) animUntil = Math.max(animUntil, performance.now() + 100);
+}
+
+function markPos(o) { return o.two ? toScreen(o.x2, o.y2) : toScreen(o.x, o.y); }
+function drawMark(o, ghost) {
+  const def = MARKS[o.type]; if (!def) return;
+  const n = now(); if (!ghost && n > endTime(o)) return;
+  const [x, y] = markPos(o), sz = unitPx({ size: def.size }), sel = S.sel.has(o.id);
+  const left = Math.max(0, endTime(o) - n), frac = ghost ? 1 : Math.min(1, left / (o.ttl || TTL)), fresh = !ghost && n - o.t < 5000;
+  ctx.save(); ctx.globalAlpha = ghost ? 0.7 : 1;
+  if (o.two) {
+    const [x0, y0] = toScreen(o.x, o.y), a = Math.atan2(y - y0, x - x0), d = Math.hypot(x - x0, y - y0), stop = Math.max(0, d - sz * 0.9);
+    const ex = x0 + Math.cos(a) * stop, ey = y0 + Math.sin(a) * stop;
+    ctx.lineCap = 'round'; ctx.setLineDash([8, 6]); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(ex, ey); ctx.stroke();
+    ctx.lineWidth = 2.2; ctx.strokeStyle = def.color; ctx.stroke(); ctx.setLineDash([]);
+    const L = 9; ctx.fillStyle = def.color; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 3, ey + Math.sin(a) * 3); ctx.lineTo(ex - Math.cos(a - 0.5) * L, ey - Math.sin(a - 0.5) * L); ctx.lineTo(ex - Math.cos(a + 0.5) * L, ey - Math.sin(a + 0.5) * L); ctx.closePath(); ctx.stroke(); ctx.fill();
+    ctx.beginPath(); ctx.arc(x0, y0, 3.5, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  const R = sz * 0.82 + 4;
+  if (!ghost) {
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
+    ctx.lineWidth = 2.6; ctx.strokeStyle = def.color; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
+    if (fresh) { const ph = (performance.now() % 900) / 900; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R + ph * 22, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; animUntil = Math.max(animUntil, performance.now() + 100); }
+  }
+  drawBadge(ctx, o.type, x, y, sz);
+  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, R + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  const fs = Math.max(9, Math.min(12, sz * 0.38 + 6));
+  label(def.short + ' ' + (ghost ? '' : fmtAge(left)), x, y + R + fs + 2, fs, '#fff', 'center');
+  if (def.group === 'order' && o.by_name && !ghost) label(o.by_name, x, y + R + fs * 2 + 3, fs - 1, '#ffd54a', 'center');
+  ctx.restore();
 }
 
 function drawUnit(o) {
@@ -295,6 +325,7 @@ function drawPreview(p) {
   if (p.k === 'line') drawLine(p.o, true);
   else if (p.k === 'area') drawArea(p.o, true);
   else if (p.k === 'call') drawCall(p.o, true);
+  else if (p.k === 'mark') drawMark(p.o, true);
   else if (p.k === 'unit') {
     drawUnit(p.o);
   }
@@ -307,6 +338,8 @@ function distSeg(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 function hitObj(o, sx, sy, tol) {
+  if (isExpired(o, now())) return false;
+  if (o.k === 'mark') { const [x, y] = markPos(o), R = unitPx({ size: (MARKS[o.type] || {}).size || 0.5 }) * 0.82 + 10; return Math.hypot(sx - x, sy - y) <= R; }
   if (o.k === 'unit') { const [x, y] = toScreen(o.x, o.y), h = unitPx(o) / 2 + 3; return Math.abs(sx - x) <= h && Math.abs(sy - y) <= h; }
   if (o.k === 'text') { const b = textBox(o); return sx >= b.x - 6 && sx <= b.x + b.w + 6 && sy >= b.y - 5 && sy <= b.y + b.h + 5; }
   if (o.k === 'line') {
@@ -330,7 +363,7 @@ function hitObj(o, sx, sy, tol) {
   return false;
 }
 export function hitTest(sx, sy, tol = 9) {
-  const pr = { unit: 0, call: 1, text: 2, line: 3, area: 4 };
+  const pr = { unit: 0, mark: 0.5, call: 1, text: 2, line: 3, area: 4 };
   const list = [...S.objects.values()].sort((a, b) => pr[a.k] - pr[b.k] || b.rev - a.rev);
   return list.find((o) => hitObj(o, sx, sy, tol)) || null;
 }
@@ -341,7 +374,7 @@ let act = null, pinch = null;
 
 function bindInput() {
   cv.style.touchAction = 'none';
-  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('contextmenu', (e) => { e.preventDefault(); if (e.pointerType === 'touch') return; const p = pos(e); openContext(p.x, p.y); });
   cv.addEventListener('wheel', (e) => {
     e.preventDefault();
     const p = pos(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
@@ -357,33 +390,70 @@ function bindInput() {
 }
 const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
+let pend = null, longT = null, lockSingle = false;
+function startPending() {
+  if (!pend) return;
+  const { e, p, forcePan } = pend; pend = null;
+  if (ptrs.size !== 1 || pinch) return;
+  const cur = [...ptrs.values()][0] || p;
+  act = begin(e, p, forcePan);
+  if (act && act.move && (cur.x !== p.x || cur.y !== p.y)) act.move(cur, e);
+}
 function down(e) {
   cv.setPointerCapture(e.pointerId);
-  const p = pos(e); ptrs.set(e.pointerId, p);
-  if (ptrs.size === 2) { act = null; preview = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, s: view.s, tx: view.tx, ty: view.ty }; redraw(); return; }
+  const p = pos(e);
+  if (lockSingle && ptrs.size >= 1 && e.pointerType === 'touch') { ptrs.set(e.pointerId, p); return; }
+  ptrs.set(e.pointerId, p);
+  if (ptrs.size === 2) {
+    clearTimeout(longT); pend = null; lockSingle = true;
+    if (act && act.cancel) act.cancel();
+    act = null; preview = null;
+    const [a, b] = [...ptrs.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, s: view.s, tx: view.tx, ty: view.ty };
+    redraw(); return;
+  }
   if (ptrs.size > 2) return;
   const forcePan = e.button === 1 || e.button === 2 || spaceDown;
+  if (e.button === 2) return; // clique direito = menu de atalhos (evento contextmenu)
+  if (e.pointerType === 'touch') {
+    // espera um instante: se um segundo dedo chegar, é gesto de mapa (não desenha)
+    pend = { e, p, forcePan };
+    setTimeout(startPending, 90);
+    if (S.tool === 'select' || S.tool === 'pan') {
+      longT = setTimeout(() => { if (ptrs.size === 1 && !pinch) { const q = [...ptrs.values()][0]; if (Math.hypot(q.x - p.x, q.y - p.y) < 10) { act = null; pend = null; lockSingle = true; ptrs.clear(); openContext(q.x, q.y); } } }, 520);
+    }
+    return;
+  }
   act = begin(e, p, forcePan);
 }
 function move(e) {
   const p = pos(e);
   if (e.pointerType === 'mouse') hooks.onCursor(...toMap(p.x, p.y));
   if (!ptrs.has(e.pointerId)) return;
-  ptrs.set(e.pointerId, p);
+  const q0 = ptrs.get(e.pointerId); ptrs.set(e.pointerId, p);
+  if (longT && Math.hypot(p.x - q0.x, p.y - q0.y) > 0 && pend && Math.hypot(p.x - pend.p.x, p.y - pend.p.y) > 10) clearTimeout(longT);
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     const ns = Math.max(fitScale() * 0.5, Math.min(pinch.s * d / pinch.d, 24));
     const mx = (pinch.cx - pinch.tx) / pinch.s, my = (pinch.cy - pinch.ty) / pinch.s;
     view.s = ns; view.tx = cx - mx * ns; view.ty = cy - my * ns; redraw(); hooks.onViewChange(); return;
   }
+  if (pend && Math.hypot(p.x - pend.p.x, p.y - pend.p.y) > 14 && ptrs.size === 1) { startPending(); return; }
   if (act && act.move) act.move(p, e);
 }
 function up(e) {
   const p = pos(e);
+  clearTimeout(longT);
+  if (pend && ptrs.size === 1 && !pinch) startPending(); // toque rápido
   ptrs.delete(e.pointerId);
+  if (!ptrs.size) lockSingle = false;
   if (pinch) { if (ptrs.size < 2) pinch = null; act = null; return; }
   if (act && act.up) act.up(p, e);
   act = null; redraw();
+}
+function openContext(sx, sy) {
+  const [mx, my] = toMap(sx, sy);
+  hooks.onContext(sx, sy, mx, my, hitTest(sx, sy));
 }
 
 function panAction(p) {
@@ -398,6 +468,7 @@ function begin(e, p, forcePan) {
   if (tool === 'ping') { act = null; const [x, y] = toMap(p.x, p.y); addPing(x, y, S.color, S.me.name); hooks.onPing(x, y); return null; }
   if (tool === 'select') return selectAction(e, p);
   if (tool === 'call') return callAction(p);
+  if (tool === 'mark') return markAction(p);
   if (!canEdit()) { hooks.toast('A sala está em modo somente leitura (apenas o host edita)'); return panAction(p); }
   switch (tool) {
     case 'unit': return unitAction(p);
@@ -520,18 +591,42 @@ function circleAction(p) {
     },
   };
 }
+export function placeCall(type, x, y, x2, y2, r) {
+  const tm = S.timing[type] || { delay: 15, dur: 30 };
+  const o = { id: uid(), k: 'call', type, x: +x.toFixed(1), y: +y.toFixed(1), t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000, by_name: S.me.name || 'Jogador', status: 'active', note: '', color: S.color };
+  if (type === 'air') { o.x2 = +x2.toFixed(1); o.y2 = +y2.toFixed(1); o.w = 20; } else o.r = +(r || 30).toFixed(1);
+  commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o); return o;
+}
+export function placeMark(type, x, y, x2, y2) {
+  const def = MARKS[type];
+  const o = { id: uid(), k: 'mark', type, t: now(), ttl: TTL, by_name: S.me.name || 'Jogador', color: def.color };
+  if (def.two) { o.two = true; o.x = +x.toFixed(1); o.y = +y.toFixed(1); o.x2 = +x2.toFixed(1); o.y2 = +y2.toFixed(1); } else { o.x = +x.toFixed(1); o.y = +y.toFixed(1); }
+  commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o); return o;
+}
 function callAction(p) {
   const a = toMap(p.x, p.y), type = S.callType; let b = a, drag = false;
-  const mk = () => type === 'air' ? { id: 'p', k: 'call', type, x: a[0], y: a[1], x2: b[0], y2: b[1], w: 20, by_name: '' }
-    : { id: 'p', k: 'call', type, x: a[0], y: a[1], r: drag ? Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])) : 30, by_name: '' };
+  const tm = S.timing[type] || { delay: 15, dur: 30 };
+  const mk = () => type === 'air' ? { id: 'p', k: 'call', type, x: a[0], y: a[1], x2: b[0], y2: b[1], w: 20, t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000 }
+    : { id: 'p', k: 'call', type, x: a[0], y: a[1], r: drag ? Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])) : 30, t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000 };
   return {
     move(q) { b = toMap(q.x, q.y); drag = Math.hypot(q.x - p.x, q.y - p.y) > 8; if (drag || type === 'arty') preview = { k: 'call', o: mk() }; redraw(); },
-    up(q) {
+    up() {
       preview = null;
       if (type === 'air' && !drag) { hooks.toast('Arraste no mapa para definir a direção da rajada aérea'); return; }
-      const o = { ...mk(), id: uid(), x: +a[0].toFixed(1), y: +a[1].toFixed(1), t: Date.now(), by_name: S.me.name || 'Jogador', status: 'active', note: '' };
-      if (o.type === 'air') { o.x2 = +b[0].toFixed(1); o.y2 = +b[1].toFixed(1); } else o.r = +o.r.toFixed(1);
-      commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o);
+      placeCall(type, a[0], a[1], b[0], b[1], drag ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 30);
+    },
+  };
+}
+function markAction(p) {
+  const def = MARKS[S.markType]; if (!def) return null;
+  const a = toMap(p.x, p.y); let b = a, drag = false;
+  const mk = () => ({ id: 'p', k: 'mark', type: S.markType, two: !!def.two, x: a[0], y: a[1], x2: b[0], y2: b[1], t: now(), ttl: TTL, color: def.color });
+  return {
+    move(q) { b = toMap(q.x, q.y); drag = Math.hypot(q.x - p.x, q.y - p.y) > 14; if (def.two && drag) preview = { k: 'mark', o: mk() }; redraw(); },
+    up() {
+      preview = null;
+      if (def.two) { if (!drag) { hooks.toast('Arraste: do ponto de origem até onde o inimigo está agora'); return; } placeMark(S.markType, a[0], a[1], b[0], b[1]); }
+      else placeMark(S.markType, a[0], a[1]);
     },
   };
 }
