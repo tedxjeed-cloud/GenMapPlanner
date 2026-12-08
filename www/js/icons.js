@@ -36,11 +36,9 @@ export const ICONS = [
   },
   {
     id: 'recon', name: 'Reconhecimento (Recon)', cat: 1,
-    g: `<path d="M9 49L55 15" stroke="#0d1117" stroke-width="8" stroke-linecap="round"/><path d="M9 49L55 15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
-      + `<g fill="#0d1117" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"><path d="M22 23C22 17 27 16 30 19L29 23ZM42 23C42 17 37 16 34 19L35 23Z"/>`
-      + `<path d="M8 38C8 29 14 23 22 23L27 23C29 23 30 25 32 27C34 25 35 23 37 23L42 23C50 23 56 29 56 38C56 44 52 48 46 48C40 48 36 45 32 42C28 45 24 48 18 48C12 48 8 44 8 38Z"/></g>`
-      + `<circle cx="19" cy="37" r="7.6" fill="#fff"/><circle cx="45" cy="37" r="7.6" fill="#fff"/><circle cx="32" cy="34" r="2.6" fill="#fff"/>`
-      + `<path d="M23.2 33.5Q25 37.5 22.4 41M49.2 33.5Q51 37.5 48.4 41" fill="none" stroke="#0d1117" stroke-width="1.7" stroke-linecap="round"/>`,
+    g: `<defs><mask id="rm"><rect width="64" height="64" fill="#fff"/><circle cx="19" cy="37" r="7.6" fill="#000"/><circle cx="45" cy="37" r="7.6" fill="#000"/></mask></defs>`
+      + `<path mask="url(#rm)" d="M9 49L55 15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
+      + `<path fill="#fff" fill-rule="evenodd" d="M22 23C22 17 27 16 30 19L29 23ZM42 23C42 17 37 16 34 19L35 23ZM8 38C8 29 14 23 22 23L27 23C29 23 30 25 32 27C34 25 35 23 37 23L42 23C50 23 56 29 56 38C56 44 52 48 46 48C40 48 36 45 32 42C28 45 24 48 18 48C12 48 8 44 8 38ZM26.6 37A7.6 7.6 0 1 0 11.4 37A7.6 7.6 0 1 0 26.6 37ZM52.6 37A7.6 7.6 0 1 0 37.4 37A7.6 7.6 0 1 0 52.6 37Z"/>`,
   },
   {
     id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
