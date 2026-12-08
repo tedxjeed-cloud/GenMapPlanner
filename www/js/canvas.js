@@ -1,6 +1,6 @@
 // Canvas do mapa: render, zoom/pan, ferramentas de desenho e interação por toque/mouse.
 import { S, commit, live, pushUndo, uid, canEdit, clone, on, emit, now } from './state.js';
-import { MARKS, CALLS, TTL, endTime, isExpired, fmtAge, drawBadge } from './marks.js';
+import { MARKS, CALLS, ARTY_R, TTL, endTime, isExpired, fmtAge, drawBadge } from './marks.js';
 import { iconImage, HOSTILE } from './icons.js';
 
 let cv, ctx, dpr = 1, W = 0, H = 0;
@@ -182,7 +182,7 @@ function drawCall(o, ghost) {
     lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - w / 2 - 22;
     if (!ghost && !pending) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x2, y2, 8 + ph * 34, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   } else {
-    const [x, y] = toScreen(o.x, o.y), r = Math.max(16, (o.r || 30) * view.s);
+    const [x, y] = toScreen(o.x, o.y), r = Math.max(16, (o.r || ARTY_R) * view.s);
     ctx.fillStyle = col + (pending ? '1c' : '40'); ctx.setLineDash([12, 7]);
     ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
     ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - r - 6, y); ctx.lineTo(x - 6, y); ctx.moveTo(x + 6, y); ctx.lineTo(x + r + 6, y); ctx.moveTo(x, y - r - 6); ctx.lineTo(x, y - 6); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + r + 6); ctx.stroke();
@@ -362,7 +362,7 @@ function hitObj(o, sx, sy, tol) {
   }
   if (o.k === 'call') {
     if (o.type === 'air') { const [ax, ay] = toScreen(o.x, o.y), [bx, by] = toScreen(o.x2, o.y2); return distSeg(sx, sy, ax, ay, bx, by) <= Math.max(14, (o.w || 20) * view.s / 2); }
-    const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = Math.max(16, (o.r || 30) * view.s); return d <= r + 6;
+    const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = Math.max(16, (o.r || ARTY_R) * view.s); return d <= r + 6;
   }
   if (o.k === 'area' && o.shape === 'rect') {
     const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
@@ -604,7 +604,7 @@ function circleAction(p) {
 export function placeCall(type, x, y, x2, y2, r) {
   const tm = S.timing[type] || { delay: 15, dur: 30 };
   const o = { id: uid(), k: 'call', type, x: +x.toFixed(1), y: +y.toFixed(1), t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000, by_name: S.me.name || 'Jogador', status: 'active', note: '', color: S.color };
-  if (type === 'air') { o.x2 = +x2.toFixed(1); o.y2 = +y2.toFixed(1); o.w = 20; } else o.r = +(r || 30).toFixed(1);
+  if (type === 'air') { o.x2 = +x2.toFixed(1); o.y2 = +y2.toFixed(1); o.w = 20; } else o.r = +(r || ARTY_R).toFixed(1);
   commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o); return o;
 }
 export function placeMark(type, x, y, x2, y2) {
@@ -617,13 +617,13 @@ function callAction(p) {
   const a = toMap(p.x, p.y), type = S.callType; let b = a, drag = false;
   const tm = S.timing[type] || { delay: 15, dur: 30 };
   const mk = () => type === 'air' ? { id: 'p', k: 'call', type, x: a[0], y: a[1], x2: b[0], y2: b[1], w: 20, t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000 }
-    : { id: 'p', k: 'call', type, x: a[0], y: a[1], r: drag ? Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])) : 30, t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000 };
+    : { id: 'p', k: 'call', type, x: a[0], y: a[1], r: drag ? Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])) : ARTY_R, t: now(), delay: tm.delay * 1000, dur: tm.dur * 1000 };
   return {
     move(q) { b = toMap(q.x, q.y); drag = Math.hypot(q.x - p.x, q.y - p.y) > 8; if (drag || type === 'arty') preview = { k: 'call', o: mk() }; redraw(); },
     up() {
       preview = null;
       if (type === 'air' && !drag) { hooks.toast('Arraste no mapa para definir a direção da rajada aérea'); return; }
-      placeCall(type, a[0], a[1], b[0], b[1], drag ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 30);
+      placeCall(type, a[0], a[1], b[0], b[1], drag ? Math.hypot(b[0] - a[0], b[1] - a[1]) : ARTY_R);
     },
   };
 }

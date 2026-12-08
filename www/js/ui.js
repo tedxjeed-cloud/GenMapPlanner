@@ -2,7 +2,7 @@
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
 import { setGrid, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
-import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
+import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
@@ -177,7 +177,7 @@ hooks.onContext = (sx, sy, mx, my, hit) => {
   head('Apoio de fogo');
   add(ctxBtn(markIconUrl('req_arty'), 'Pedir artilharia aqui', () => placeMark('req_arty', mx, my)));
   add(ctxBtn(markIconUrl('req_air'), 'Pedir rajada aérea aqui', () => placeMark('req_air', mx, my)));
-  add(ctxBtn('', '▸ Chamar artilharia (alvo aqui)', () => placeCall('arty', mx, my, 0, 0, 30)));
+  add(ctxBtn('', '▸ Chamar artilharia (alvo aqui)', () => placeCall('arty', mx, my, 0, 0, ARTY_R)));
   add(ctxBtn('', '▸ Chamar rajada aérea (arraste)', () => { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }));
   head('Sinais de inimigo');
   add(ctxBtn(markIconUrl('enemy'), 'Inimigo aqui', () => placeMark('enemy', mx, my)));
@@ -343,7 +343,7 @@ function renderInspector(force) {
   if ($('#cDel', el)) $('#cDel', el).onclick = () => { const id = objs[0].id; commit([{ a: 'del', id }]); S.sel = new Set(); renderInspector(true); };
   if ($('#cAtend', el)) $('#cAtend', el).onclick = () => {
     const o = objs[0]; commit([{ a: 'del', id: o.id }]); S.sel = new Set();
-    if (o.type === 'req_arty') placeCall('arty', o.x, o.y, 0, 0, 30); else { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }
+    if (o.type === 'req_arty') placeCall('arty', o.x, o.y, 0, 0, ARTY_R); else { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }
     renderInspector(true);
   };
 }
