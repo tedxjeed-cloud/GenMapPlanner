@@ -168,8 +168,8 @@
   <h3>Sala / conexão</h3>
   <div id="netForm">
     <label>Seu nome (aparece nas posições) <input id="inName" maxlength="24" placeholder="Ex.: Silva"></label>
-    <label>Servidor <input id="inUrl" placeholder="192.168.0.10:8765  ou  wss://meuservidor.com" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Código da sala <span class="inline"><input id="inRoom" maxlength="32" placeholder="ABC12" autocapitalize="characters"><button id="btnGenRoom" type="button">🎲</button></span></label>
+    <label>Servidor <input id="inUrl" placeholder="vazio se tiver um código FM-1234" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Código da sala (ou FM-1234) <span class="inline"><input id="inRoom" maxlength="32" placeholder="ABC12" autocapitalize="characters"><button id="btnGenRoom" type="button">🎲</button></span></label>
     <label>Senha (opcional) <input id="inPass" type="password" maxlength="64"></label>
     <p class="hint">Quem cria a sala primeiro vira <b>host</b> e sobe o plano atual. Os demais entram com o mesmo servidor + código e recebem o plano.</p>
     <div id="hostBox" hidden>

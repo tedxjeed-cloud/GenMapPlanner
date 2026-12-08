@@ -1,0 +1,7 @@
+name = "mapgen-planner"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "CODES"
+id = "COLE_AQUI_O_ID_DO_KV"

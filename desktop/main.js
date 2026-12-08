@@ -38,7 +38,22 @@ function cfPath() {
   for (const p of [path.join(process.resourcesPath || '', 'bin', exe), path.join(__dirname, 'bin', exe)]) if (fs.existsSync(p)) return p;
   return null;
 }
-function stopTunnel() { if (tunnel) { try { tunnel.kill(); } catch (e) {} tunnel = null; } }
+let reg = null, hb = null;
+function dirUrl() { try { return (JSON.parse(fs.readFileSync(path.join(__dirname, 'www', 'config.json'), 'utf8')).directory || '').replace(/\/+$/, ''); } catch (e) { return ''; } }
+async function unregister() {
+  if (hb) { clearInterval(hb); hb = null; }
+  const r = reg; reg = null;
+  if (r) { try { await fetch(r.dir + '/api/register/' + r.code, { method: 'DELETE', body: JSON.stringify({ token: r.token }) }); } catch (e) {} }
+}
+async function register(url) {
+  const dir = dirUrl(); if (!dir) return null;
+  const res = await fetch(dir + '/api/register', { method: 'POST', body: JSON.stringify({ url }), signal: AbortSignal.timeout(10000) });
+  const j = await res.json(); if (!res.ok) throw new Error(j.error || 'diretório indisponível');
+  reg = { dir, code: j.code, token: j.token, url };
+  hb = setInterval(() => { fetch(dir + '/api/register/' + j.code, { method: 'PUT', body: JSON.stringify({ token: j.token, url }) }).catch(() => {}); }, 20 * 60 * 1000);
+  return { code: j.code, link: dir + '/' + j.code };
+}
+function stopTunnel() { unregister(); if (tunnel) { try { tunnel.kill(); } catch (e) {} tunnel = null; } }
 // Túnel Cloudflare: gera um endereço https público que leva ao servidor deste PC
 ipcMain.handle('tunnel:start', async () => {
   if (!hostRelay) throw new Error('inicie o servidor primeiro');
@@ -52,7 +67,7 @@ ipcMain.handle('tunnel:start', async () => {
     const onData = (d) => {
       log += d.toString(); if (log.length > 20000) log = log.slice(-10000);
       const m = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
-      if (m && !done) { done = true; clearTimeout(timer); resolve({ url: m[0] }); }
+      if (m && !done) { done = true; clearTimeout(timer); register(m[0]).then((d) => resolve({ url: m[0], ...(d || {}) }), (e) => resolve({ url: m[0], dirError: e.message })); }
     };
     child.stdout.on('data', onData); child.stderr.on('data', onData);
     child.on('error', (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });

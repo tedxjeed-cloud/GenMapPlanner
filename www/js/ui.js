@@ -4,7 +4,7 @@ import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, cus
 import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
-import { Net, normalizeUrl } from './net.js';
+import { Net, normalizeUrl, isShortCode, resolveCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -488,12 +488,17 @@ async function onWelcome(m) {
   store.set('room', cfg.room);
   onStatus('open'); redraw();
 }
-function connectNow() {
-  const name = $('#inName').value.trim(), room = $('#inRoom').value.trim().toUpperCase(), url = normalizeUrl($('#inUrl').value);
+async function connectNow() {
+  const name = $('#inName').value.trim(); let room = $('#inRoom').value.trim().toUpperCase(), raw = $('#inUrl').value.trim();
   if (!name) return toast('Informe seu nome');
   if (!room) return toast('Informe o código da sala');
+  if (isShortCode(room) && !raw) {
+    try { toast('Procurando a sala ' + room + '…'); const r = await resolveCode(room); raw = r.url; room = r.room; $('#inRoom').value = room; }
+    catch (e) { return toast(e.message, 4000); }
+  }
+  const url = normalizeUrl(raw);
   if (!url) return toast('Informe o endereço do servidor');
-  S.me.name = name; store.set('name', name); store.set('url', $('#inUrl').value.trim());
+  S.me.name = name; store.set('name', name); store.set('url', isShortCode(room) ? '' : $('#inUrl').value.trim());
   if (S.room && S.room !== room) S.joined = false;
   cfg = { url, room, name, id: S.me.id, pass: $('#inPass').value };
   net.connect(cfg); $('#dNet').close();
@@ -502,7 +507,7 @@ function openNet() {
   $('#inName').value = S.me.name || store.get('name', '');
   $('#inRoom').value = $('#inRoom').value || store.get('room', '');
   let u = store.get('url', '');
-  if (!u && !dsk && !/^(localhost|127\.|capacitor)/.test(location.hostname) && /^https?:/.test(location.protocol)) u = location.host;
+  if (!u && !dsk && !/^(localhost|127\.|capacitor)/.test(location.hostname) && /^https?:/.test(location.protocol)) u = location.protocol === 'https:' ? location.origin : location.host;
   $('#inUrl').value = $('#inUrl').value || u;
   $('#hostBox').hidden = !dsk;
   $('#dNet').showModal();
@@ -525,9 +530,13 @@ $('#btnTunnel').onclick = async () => {
   const b = $('#btnTunnel'), info = $('#tunnelInfo'); b.disabled = true; info.textContent = 'Criando túnel… (até ~20 s)';
   try {
     const r = await dsk.startTunnel();
-    const code = $('#inRoom').value || '';
-    info.innerHTML = 'Endereço público (válido enquanto o app estiver aberto):<br><b>' + esc(r.url) + '</b><br>Código da sala: <b>' + esc(code) + '</b><br><button id="btnCopyTunnel" class="wide">Copiar convite</button><br>Os outros jogadores abrem o endereço no navegador do celular (ou colam no app) e entram com o código.';
-    $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText('MapGen Planner\nEndereço: ' + r.url + '\nSala: ' + code).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
+    let code = $('#inRoom').value || '', link = r.url, note = '';
+    if (r.code) { code = r.code; $('#inRoom').value = code; link = r.link; }
+    else { link = r.url + '/?s=' + encodeURIComponent(code); if (r.dirError) note = '<br><small>(diretório de códigos indisponível: ' + esc(r.dirError) + ')</small>'; }
+    const text = 'MapGen Planner — entre na sala ' + code + ':\n' + link;
+    info.innerHTML = (r.code ? 'Código da sala:<br><b style="font-size:26px;letter-spacing:2px">' + esc(code) + '</b><br>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<br><button id="btnCopyTunnel" class="wide">Copiar convite</button><button id="btnShareTunnel" class="wide">Compartilhar (WhatsApp, etc.)</button><br>Os jogadores tocam no link' + (r.code ? ' ou digitam <b>' + esc(code) + '</b> no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.';
+    $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText(text).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
+    $('#btnShareTunnel').onclick = () => { if (navigator.share) navigator.share({ text }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); };
   } catch (e) { info.textContent = 'Falhou: ' + e.message; }
   b.disabled = false;
 };
@@ -618,5 +627,11 @@ $('#cv').addEventListener('pointerdown', (e) => {
   if (saved && saved.objects) { replaceLocal(saved.objects); resetHistory(); }
   fitView();
   if ('serviceWorker' in navigator && 0) navigator.serviceWorker.register('sw.js');
+  const inv = new URLSearchParams(location.search).get('s');
+  if (inv) {
+    history.replaceState(null, '', location.pathname);
+    openNet(); $('#inRoom').value = inv.toUpperCase();
+    if (S.me.name || store.get('name', '')) { $('#inName').value = S.me.name || store.get('name', ''); connectNow(); } else { toast('Convite recebido: digite seu nome e toque em Conectar', 5000); $('#inName').focus(); }
+  }
   window.__mgp = { S, net, setMap }; // útil para depuração/testes
 })();

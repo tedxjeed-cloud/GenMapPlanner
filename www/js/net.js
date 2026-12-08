@@ -53,3 +53,15 @@ export class Net {
     if (!silent) this.onStatus('closed');
   }
 }
+
+// Código curto do diretório (ex.: FM-4821). Devolve {url, room} ou lança erro com mensagem amigável.
+export const isShortCode = (c) => /^FM-?\d{4}$/i.test((c || '').trim());
+export async function resolveCode(code) {
+  const cfg = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
+  if (!cfg.directory) throw new Error('Este app não tem diretório de códigos configurado');
+  const c = code.trim().toUpperCase().replace(/^FM-?/, 'FM-');
+  const r = await fetch(cfg.directory.replace(/\/+$/, '') + '/api/resolve/' + c, { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'não foi possível achar o código');
+  return { url: j.url, room: c };
+}
