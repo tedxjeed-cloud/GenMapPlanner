@@ -2,14 +2,14 @@
 export const TTL = 60000; // ordens e sinais somem após 1 minuto
 
 export const MARKS = {
-  move:     { name: 'Avançar / mover aqui', short: 'AVANÇAR', group: 'order', color: '#3b8eea', size: 0.62 },
-  hold:     { name: 'Segurar / defender aqui', short: 'SEGURAR', group: 'order', color: '#3fa34d', size: 0.62 },
-  attack:   { name: 'Atacar aqui', short: 'ATACAR', group: 'order', color: '#f08a24', size: 0.62 },
-  fall:     { name: 'Recuar para cá', short: 'RECUAR', group: 'order', color: '#aab4bd', size: 0.62 },
-  rally:    { name: 'Reunir aqui', short: 'REUNIR', group: 'order', color: '#d9b02a', size: 0.62 },
-  scout:    { name: 'Reconhecer aqui', short: 'RECON', group: 'order', color: '#27b5c9', size: 0.62 },
-  req_arty: { name: 'Pedir artilharia aqui', short: 'PEDIR ARTILHARIA', group: 'order', color: '#ff5a2a', size: 0.62 },
-  req_air:  { name: 'Pedir rajada aérea aqui', short: 'PEDIR RAJADA', group: 'order', color: '#e8c52e', size: 0.62 },
+  move:     { name: 'Avançar / mover aqui', short: 'AVANÇAR', group: 'order', color: '#3b8eea', size: 0.30 },
+  hold:     { name: 'Segurar / defender aqui', short: 'SEGURAR', group: 'order', color: '#3fa34d', size: 0.30 },
+  attack:   { name: 'Atacar aqui', short: 'ATACAR', group: 'order', color: '#f08a24', size: 0.30 },
+  fall:     { name: 'Recuar para cá', short: 'RECUAR', group: 'order', color: '#aab4bd', size: 0.30 },
+  rally:    { name: 'Reunir aqui', short: 'REUNIR', group: 'order', color: '#d9b02a', size: 0.30 },
+  scout:    { name: 'Reconhecer aqui', short: 'RECON', group: 'order', color: '#27b5c9', size: 0.30 },
+  req_arty: { name: 'Pedir artilharia aqui', short: 'PEDIR ARTILHARIA', group: 'order', color: '#ff5a2a', size: 0.30 },
+  req_air:  { name: 'Pedir rajada aérea aqui', short: 'PEDIR RAJADA', group: 'order', color: '#e8c52e', size: 0.30 },
   enemy:      { name: 'Inimigo aqui', short: 'INIMIGO', group: 'signal', color: '#d63b3b', size: 0.2 },
   enemy_from: { name: 'Inimigos vieram de → até (arraste)', short: 'INIMIGO', group: 'signal', color: '#d63b3b', size: 0.2, two: true },
 };

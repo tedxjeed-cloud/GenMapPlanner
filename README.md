@@ -29,7 +29,7 @@ npm install
 # Android (precisa JDK 21, Android SDK e Node >= 24)
 npx cap sync android && cd android && ./gradlew assembleDebug
 #   -> android/app/build/outputs/apk/debug/app-debug.apk
-# Windows (gera dist/MapGenPlanner-v1.1.0-win32-x64.zip; roda em Linux/Mac/Win)
+# Windows (gera dist/MapGenPlanner-v1.2.0-win32-x64.zip; roda em Linux/Mac/Win)
 tools/build-desktop.sh win32
 # Servidor / versão web
 npm start
@@ -64,3 +64,6 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 ## Aviso
 - Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
 - Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
+
+## v1.2
+- Ícones das ordens menores (0,30) e nova **escala dos ícones e textos** (Mapa → "Escala dos ícones e textos"): no celular o padrão é 0,7 e dá para ajustar de 0,4 a 1,5.

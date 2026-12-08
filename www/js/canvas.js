@@ -75,7 +75,7 @@ export function setCursor(id, x, y, name, gone) {
 // ---------- render ----------
 const unitPx = (o) => {
   const k = Math.max(0.6, Math.min(4, Math.pow(view.s / fitScale(), 0.7)));
-  return 46 * (o.size || 1) * k;
+  return 46 * (o.size || 1) * k * uiScale;
 };
 
 function draw() {
@@ -124,7 +124,10 @@ function draw() {
   hooks.onFrame && hooks.onFrame();
 }
 
+export let uiScale = 1;
+export function setUiScale(v) { uiScale = v; redraw(); }
 function label(text, x, y, size, color = '#fff', align = 'left') {
+  size = Math.max(7, size * uiScale);
   ctx.font = `700 ${size}px system-ui,Arial,sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
   ctx.fillStyle = color; ctx.fillText(text, x, y);
@@ -213,11 +216,11 @@ function drawMark(o, ghost) {
     ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 3, ey + Math.sin(a) * 3); ctx.lineTo(ex - Math.cos(a - 0.5) * L, ey - Math.sin(a - 0.5) * L); ctx.lineTo(ex - Math.cos(a + 0.5) * L, ey - Math.sin(a + 0.5) * L); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.beginPath(); ctx.arc(x0, y0, 3.5, 0, 7); ctx.fill(); ctx.stroke();
   }
-  const R = sz * 0.82 + 4;
+  const R = sz * 0.7 + 3;
   if (!ghost) {
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
     ctx.lineWidth = 2.6; ctx.strokeStyle = def.color; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
-    if (fresh) { const ph = (performance.now() % 900) / 900; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R + ph * 22, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; animUntil = Math.max(animUntil, performance.now() + 100); }
+    if (fresh) { const ph = (performance.now() % 900) / 900; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R + ph * 16, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; animUntil = Math.max(animUntil, performance.now() + 100); }
   }
   drawBadge(ctx, o.type, x, y, sz);
   if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, R + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
@@ -314,7 +317,7 @@ function drawArea(o, ghost) {
   if (o.label) label(o.label, x, y + 4, 13, '#fff', 'center');
   ctx.restore();
 }
-function textFont(o) { return `800 ${Math.round((o.size || 16))}px system-ui,Arial,sans-serif`; }
+function textFont(o) { return `800 ${Math.max(7, Math.round((o.size || 16) * uiScale))}px system-ui,Arial,sans-serif`; }
 function textBox(o) {
   ctx.font = textFont(o);
   const lines = String(o.text).split('\n'), w = Math.max(...lines.map((l) => ctx.measureText(l).width)), lh = (o.size || 16) * 1.2;

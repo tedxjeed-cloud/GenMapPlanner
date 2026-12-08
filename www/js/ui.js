@@ -1,7 +1,7 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { setGrid, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
@@ -199,6 +199,11 @@ document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#ctx'))
 
 // ---------- painel: abas ----------
 const mobile = () => matchMedia('(max-width:760px)').matches;
+// escala de ícones/textos do mapa: padrão menor no celular, ajustável em Mapa
+const uiDefault = () => (matchMedia('(max-width:760px)').matches || matchMedia('(pointer:coarse)').matches ? 0.7 : 1);
+const setUi = (v) => { v = Math.min(1.5, Math.max(0.4, +v || uiDefault())); store.set('uiscale', v); $('#optUi').value = v; $('#optUiNum').value = +v.toFixed(2); setUiScale(v); };
+$('#optUi').oninput = (e) => setUi(e.target.value);
+$('#optUiNum').onchange = (e) => setUi(e.target.value);
 function showTab(name) {
   $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   $$('.tabbody > section').forEach((s) => (s.hidden = s.id !== 'tab-' + name));
@@ -634,7 +639,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
 // ---------- início ----------
 (async function init() {
   initCanvas($('#cv'));
-  setUSize(S.opts.size); buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
+  setUi(store.get('uiscale', uiDefault())); setUSize(S.opts.size); buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
   $('#btnGrid').style.borderColor = S.grid ? 'var(--acc)' : '';
   const saved = loadAutosave();
   await setMap(saved && saved.map ? saved.map : { id: BUNDLED[0].id, name: BUNDLED[0].name });

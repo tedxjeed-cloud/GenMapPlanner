@@ -1,1 +1,1 @@
-4156d722f744a8b26f0af1aa1c61579d084bd8d6c34ab5b5952574fcb0a50d12  MapGenPlanner-v1.1.apk
+3eef2f3510177b080e7a0eb50b69cc49a7a3123d4d152d502dbaba77ad1caac0  MapGenPlanner-v1.2.apk
