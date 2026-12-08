@@ -3,8 +3,9 @@ export const BUNDLED = [
   { id: 'mapa1', name: 'Mapa 1 — Vila / campos (topográfico)', src: 'maps/mapa1.webp' },
   { id: 'mapa2', name: 'Mapa 2 — Cidade / bosque (satélite)', src: 'maps/mapa2.webp' },
 ];
-export const MAX_PIXELS = 48e6; // limite de memória do upscale
-export const MAX_SIDE = 8192;
+const lowMem = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
+export const MAX_PIXELS = lowMem ? 64e6 : 150e6; // limite de memória do upscale
+export const MAX_SIDE = 16384;
 
 export function loadImage(src) {
   return new Promise((res, rej) => {
@@ -21,20 +22,20 @@ export function maxFactor(w, h) {
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-function sharpen(canvas, amount) {
-  const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d');
-  const img = ctx.getImageData(0, 0, w, h), d = img.data, src = new Uint8ClampedArray(d);
-  const c = 1 + 4 * amount;
-  for (let y = 1; y < h - 1; y++) {
-    let i = (y * w + 1) * 4;
-    for (let x = 1; x < w - 1; x++, i += 4) {
-      for (let k = 0; k < 3; k++) {
-        const j = i + k;
-        d[j] = c * src[j] - amount * (src[j - 4] + src[j + 4] + src[j - w * 4] + src[j + w * 4]);
-      }
+async function sharpen(canvas, amount) {
+  const w = canvas.width, h = canvas.height, ctx = canvas.getContext('2d'), BAND = 256, c = 1 + 4 * amount;
+  for (let y0 = 0; y0 < h; y0 += BAND) {
+    const ya = Math.max(0, y0 - 1), yb = Math.min(h, y0 + BAND + 1), n = yb - ya;
+    const img = ctx.getImageData(0, ya, w, n), src = new Uint8ClampedArray(img.data), d = img.data;
+    for (let y = 1; y < n - 1; y++) {
+      let i = (y * w + 1) * 4;
+      for (let x = 1; x < w - 1; x++, i += 4)
+        for (let k = 0; k < 3; k++) { const j = i + k; d[j] = c * src[j] - amount * (src[j - 4] + src[j + 4] + src[j - w * 4] + src[j + w * 4]); }
     }
+    const top = y0 - ya; // descarta a linha de sobreposição
+    ctx.putImageData(img, 0, ya, 0, top, w, Math.min(BAND, h - y0));
+    if ((y0 / BAND) % 8 === 7) await tick();
   }
-  ctx.putImageData(img, 0, 0);
 }
 
 /**
@@ -54,6 +55,7 @@ export async function buildMapBitmap(img, factor, doSharpen, onProgress) {
     const nw = Math.round(cw * step), nh = Math.round(ch * step);
     const c = document.createElement('canvas'); c.width = nw; c.height = nh;
     const x = c.getContext('2d');
+    if (!x) { if (cur === img) return { source: img, factor: 1 }; break; }
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
     x.drawImage(cur, 0, 0, nw, nh);
     cur = c; cw = nw; ch = nh; done *= step;
@@ -64,7 +66,7 @@ export async function buildMapBitmap(img, factor, doSharpen, onProgress) {
     const c = document.createElement('canvas'); c.width = cw; c.height = ch;
     c.getContext('2d').drawImage(img, 0, 0); cur = c;
   }
-  if (doSharpen) { await tick(); sharpen(cur, f > 1 ? 0.35 : 0.25); }
+  if (doSharpen) { await tick(); await sharpen(cur, f > 1 ? 0.35 : 0.25); }
   return { source: cur, factor: f };
 }
 

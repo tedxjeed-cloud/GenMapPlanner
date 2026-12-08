@@ -4,7 +4,7 @@ Planejador de estratégia sobre mapas de jogos (Arma Reforger e similares): posi
 
 ## Recursos
 - **Mapas**: 2 mapas embutidos (`www/maps/`) + abrir qualquer imagem do dispositivo.
-- **Upscale / resolução**: 1×, 2×, 3×, 4× (ampliação em passos + nitidez opcional), alterável a qualquer momento. As marcações usam coordenadas do mapa original, então mudar a resolução nunca desloca nada. Zoom até 14× e arrastar com mouse/toque (pinça no celular).
+- **Upscale / resolução**: 1× a 8× (ampliação em passos + nitidez opcional), alterável a qualquer momento. As marcações usam coordenadas do mapa original, então mudar a resolução nunca desloca nada. Zoom até 24× e arrastar com mouse/toque (pinça no celular).
 - **30+ ícones táticos** (estilo simbologia militar): fuzileiro, TL/SL/PL, comandante, AT, AA, MG, AR, granadeiro, DM, sniper, recon, rádio (RTO), médico, engenheiro, FO, morteiro, suprimentos, posto de observação, tanque, blindado, caminhão, veículo leve, helicóptero, ponto de encontro, objetivo, LZ, CP, perigo/IED. 8 cores (vermelho = inimigo, losango).
 - Cada unidade tem **rótulo, jogador responsável, direção e observações**. Aba **Posições** lista tudo; "só as minhas" mostra onde *você* deve ficar (suas unidades ganham um anel dourado no mapa).
 - Desenho: mão livre, linha, **seta de movimento**, área circular, texto, borracha, ping (📣 / Alt+clique), grade de coordenadas (A1…), desfazer/refazer.

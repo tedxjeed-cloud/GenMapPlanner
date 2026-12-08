@@ -50,7 +50,7 @@ export function fitView() {
   redraw(); hooks.onViewChange();
 }
 export function zoomAt(f, cx = W / 2, cy = H / 2) {
-  const ns = Math.max(fitScale() * 0.5, Math.min(view.s * f, 14));
+  const ns = Math.max(fitScale() * 0.5, Math.min(view.s * f, 24));
   const k = ns / view.s;
   view.tx = cx - (cx - view.tx) * k; view.ty = cy - (cy - view.ty) * k; view.s = ns;
   redraw(); hooks.onViewChange();
@@ -73,7 +73,7 @@ export function setCursor(id, x, y, name, gone) {
 
 // ---------- render ----------
 const unitPx = (o) => {
-  const k = Math.max(0.8, Math.min(1.6, Math.pow(view.s / fitScale(), 0.25)));
+  const k = Math.max(0.6, Math.min(4, Math.pow(view.s / fitScale(), 0.7)));
   return 46 * (o.size || 1) * k;
 };
 
@@ -164,9 +164,10 @@ function drawUnit(o) {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
     ctx.strokeRect(x - sz * 0.6, y - sz * 0.6, sz * 1.2, sz * 1.2); ctx.setLineDash([]);
   }
-  let ty = y + sz * 0.5 + 12;
-  if (o.label) { label(o.label, x, ty, 12, '#fff', 'center'); ty += 13; }
-  if (o.owner) label(o.owner, x, ty, 11, '#ffd54a', 'center');
+  let ty = y + sz * 0.5 + 11;
+  const fs = Math.max(9, Math.min(13, sz * 0.3));
+  if (o.label) { label(o.label, x, ty, fs, '#fff', 'center'); ty += fs + 1; }
+  if (o.owner) label(o.owner, x, ty, fs - 1, '#ffd54a', 'center');
 }
 
 function pathLine(o) {
@@ -302,7 +303,7 @@ function move(e) {
   ptrs.set(e.pointerId, p);
   if (pinch && ptrs.size >= 2) {
     const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
-    const ns = Math.max(fitScale() * 0.5, Math.min(pinch.s * d / pinch.d, 14));
+    const ns = Math.max(fitScale() * 0.5, Math.min(pinch.s * d / pinch.d, 24));
     const mx = (pinch.cx - pinch.tx) / pinch.s, my = (pinch.cy - pinch.ty) / pinch.s;
     view.s = ns; view.tx = cx - mx * ns; view.ty = cy - my * ns; redraw(); hooks.onViewChange(); return;
   }

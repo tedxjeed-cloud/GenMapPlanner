@@ -18,6 +18,7 @@ S.me.name = store.get('name', '');
 const prefs = { res: store.get('res', '2'), sharp: store.get('sharp', true) };
 S.color = store.get('color', COLORS[0].c);
 S.grid = store.get('grid', false);
+S.opts.size = store.get('usize', 0.35);
 
 let toastT;
 function toast(msg, ms = 2800) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (t.style.display = 'none'), ms); }
@@ -135,7 +136,7 @@ function setColor(c) {
     renderInspector(true);
   }
 }
-$('#optSize').oninput = (e) => { S.opts.size = +e.target.value; };
+$('#optSize').oninput = (e) => { S.opts.size = +e.target.value; store.set('usize', S.opts.size); };
 $('#optWidth').oninput = (e) => { S.opts.width = +e.target.value; };
 $('#optDash').onchange = (e) => { S.opts.dash = e.target.checked; };
 
@@ -166,7 +167,7 @@ function renderInspector(force) {
       <label class="field">Nome / função (rótulo)<input data-f="label" value="${esc(o.label)}" placeholder="Ex.: Alpha-1"></label>
       <label class="field">Jogador responsável<input data-f="owner" list="plist" value="${esc(o.owner)}" placeholder="Nome do jogador"></label>
       <datalist id="plist">${players.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div class="row"><label>Tamanho<input type="range" data-f="size" min="0.6" max="2.4" step="0.1" value="${o.size || 1}"></label></div>
+      <div class="row"><label>Tamanho<input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
     } else if (o.k === 'text') {
@@ -412,7 +413,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
 // ---------- início ----------
 (async function init() {
   initCanvas($('#cv'));
-  buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
+  $('#optSize').value = S.opts.size; buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
   $('#btnGrid').style.borderColor = S.grid ? 'var(--acc)' : '';
   const saved = loadAutosave();
   await setMap(saved && saved.map ? saved.map : { id: BUNDLED[0].id, name: BUNDLED[0].name });
