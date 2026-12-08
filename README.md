@@ -59,3 +59,8 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 ## Ajustes pós-1.1
 - Nome: General's Map Planner. Removidas as variantes "ESRGAN 8x".
 - Grade: Khokhlovka A–J × 1–7; Valley View A–G × 1–7 (como no jogo); qualquer outro mapa carregado usa A–J × 1–7 dividindo a imagem.
+
+
+## Aviso
+- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
+- Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
