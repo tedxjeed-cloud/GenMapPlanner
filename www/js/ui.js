@@ -1,9 +1,9 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { setGrid, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
-import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
+import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
 
@@ -43,6 +43,7 @@ hooks.askText = askText; hooks.toast = toast;
 let baseImg = null, mapToken = 0;
 async function setMap(ref, { broadcast = false } = {}) {
   const tk = ++mapToken;
+  if (MAP_ALIAS[ref.id]) ref = { id: MAP_ALIAS[ref.id] };
   const b = BUNDLED.find((x) => x.id === ref.id);
   const src = ref.data || (b && b.src);
   if (!src) { toast('Mapa "' + (ref.name || ref.id) + '" não está disponível neste dispositivo'); return false; }
@@ -54,6 +55,7 @@ async function setMap(ref, { broadcast = false } = {}) {
     S.mapRef = { id: ref.id, name: (b && b.name) || ref.name || 'Mapa personalizado', ...(ref.data ? { data: ref.data } : {}) };
     S.map = { id: ref.id, name: S.mapRef.name, w: (b && b.lw) || img.naturalWidth, h: (b && b.lh) || img.naturalHeight };
     $('#mapName').textContent = S.mapRef.name;
+    setGrid(b ? b.grid : null);
     await rebuildBitmap(false, tk);
     if (broadcast && net.isOpen && S.isHost) net.send({ t: 'map', map: S.mapRef });
     autosave();
@@ -544,7 +546,7 @@ $('#btnTunnel').onclick = async () => {
     let code = 'FM-' + ($('#inRoom').value || ''), link = r.url, note = '';
     if (r.code) { code = r.code; $('#inRoom').value = code.slice(3); link = r.link; }
     else { link = r.url + '/?s=' + encodeURIComponent(code); if (r.dirError) note = '<br><small>(diretório de códigos indisponível: ' + esc(r.dirError) + ')</small>'; }
-    const text = 'MapGen Planner — entre na sala ' + code + ':\n' + link;
+    const text = "General's Map Planner — entre na sala " + code + ':\n' + link;
     info.innerHTML = (r.code ? 'Código da sala:<br><b style="font-size:26px;letter-spacing:2px">' + esc(code) + '</b><br>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<br><button id="btnCopyTunnel" class="wide">Copiar convite</button><button id="btnShareTunnel" class="wide">Compartilhar (WhatsApp, etc.)</button><br>Os jogadores tocam no link' + (r.code ? ' ou digitam <b>' + esc(code) + '</b> no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.<br><b>Agora toque em Conectar</b> para entrar na sala como host.';
     $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText(text).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
     $('#btnShareTunnel').onclick = () => { if (navigator.share) navigator.share({ text }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); };
@@ -586,7 +588,7 @@ $('#btnCopy').onclick = async () => {
   const t = $('#codeOut').value;
   try { await navigator.clipboard.writeText(t); toast('Código copiado'); } catch { $('#codeOut').select(); document.execCommand && document.execCommand('copy'); toast('Código selecionado — copie manualmente se necessário'); }
 };
-$('#btnShareCode').onclick = async () => { try { if (!(await shareText('Plano MapGen Planner', $('#codeOut').value))) toast('Compartilhamento não suportado aqui — use Copiar'); } catch {} };
+$('#btnShareCode').onclick = async () => { try { if (!(await shareText("Plano General's Map Planner", $('#codeOut').value))) toast('Compartilhamento não suportado aqui — use Copiar'); } catch {} };
 $('#btnSaveFile').onclick = async () => {
   const name = ((S.mapRef && S.mapRef.name) || 'plano').replace(/[^\w\-]+/g, '_').slice(0, 30);
   try { const r = await saveFile(`${name}-${new Date().toISOString().slice(0, 10)}.mgplan`, JSON.stringify(buildPlan({ embedMap: true }))); toast(r === 'downloaded' ? 'Arquivo .mgplan salvo (pasta Downloads)' : 'Escolha para onde enviar o arquivo'); } catch (e) { toast('Erro ao salvar: ' + e.message); }

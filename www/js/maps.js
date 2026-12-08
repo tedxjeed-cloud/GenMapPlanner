@@ -1,13 +1,15 @@
 // Mapas embutidos, importação de mapas próprios e upscale (Lanczos/bicúbico do navegador + nitidez).
-// lw/lh = tamanho lógico do mapa original: as versões "Upscale" usam as mesmas coordenadas (posições e grade não mudam)
+// lw/lh = tamanho lógico do mapa original: as versões "Upscale" usam as mesmas coordenadas (posições e grade não mudam).
+// grid = padrão de quadrantes do jogo. Sem "grid", vale o padrão geral: colunas A–G × linhas 1–7 dividindo o mapa.
+const KHO = { cols: 10, rows: 7 };                                           // A–J × 1–7 (confere com o jogo)
+const VV = { cols: 7, rows: 7, cw: 139.55, ch: 139.55, x0: 0, y0: -3 };      // A–G × 1–7, célula fixa (a última coluna/linha fica cortada, como no jogo)
 export const BUNDLED = [
-  { id: 'mapa1', name: 'Khokhlovka', src: 'maps/mapa1.webp' },
-  { id: 'mapa1e', name: 'Khokhlovka (Upscale ESRGAN)', src: 'maps/mapa1-esrgan.webp', lw: 1183, lh: 786 },
-  { id: 'mapa1e8', name: 'Khokhlovka (Upscale ESRGAN 8x)', src: 'maps/mapa1-esrgan8x.webp', lw: 1183, lh: 786 },
-  { id: 'mapa2', name: 'Valley View', src: 'maps/mapa2.webp' },
-  { id: 'mapa2e', name: 'Valley View (Upscale ESRGAN)', src: 'maps/mapa2-esrgan.webp', lw: 932, lh: 843 },
-  { id: 'mapa2e8', name: 'Valley View (Upscale ESRGAN 8x)', src: 'maps/mapa2-esrgan8x.webp', lw: 932, lh: 843 },
+  { id: 'mapa1', name: 'Khokhlovka', src: 'maps/mapa1.webp', grid: KHO },
+  { id: 'mapa1e', name: 'Khokhlovka (Upscale ESRGAN)', src: 'maps/mapa1-esrgan.webp', lw: 1183, lh: 786, grid: KHO },
+  { id: 'mapa2', name: 'Valley View', src: 'maps/mapa2.webp', grid: VV },
+  { id: 'mapa2e', name: 'Valley View (Upscale ESRGAN)', src: 'maps/mapa2-esrgan.webp', lw: 932, lh: 843, grid: VV },
 ];
+export const MAP_ALIAS = { mapa1e8: 'mapa1e', mapa2e8: 'mapa2e' };  // variantes 8x removidas
 const lowMem = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
 export const MAX_PIXELS = lowMem ? 64e6 : 150e6; // limite de memória do upscale
 export const MAX_SIDE = 16384;

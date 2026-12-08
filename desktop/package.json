@@ -1,8 +1,8 @@
 {
   "name": "mapgen-planner-desktop",
-  "productName": "MapGen Planner",
+  "productName": "Generals Map Planner",
   "version": "1.1.0",
   "main": "main.js",
-  "description": "MapGen Planner — planejador de estratégia (desktop)",
+  "description": "General's Map Planner — planejador de estratégia (desktop)",
   "dependencies": { "ws": "^8.18.0" }
 }

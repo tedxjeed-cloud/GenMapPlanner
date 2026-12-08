@@ -130,24 +130,34 @@ function label(text, x, y, size, color = '#fff', align = 'left') {
   ctx.fillStyle = color; ctx.fillText(text, x, y);
 }
 
+let gridCfg = null;
+export function setGrid(g) { gridCfg = g || null; }
+// Padrão geral: A–G × 1–7 dividindo o mapa; mapas conhecidos trazem a própria configuração.
+function gridDef() {
+  const g = gridCfg || {}, cols = g.cols || 7, rows = g.rows || 7;
+  return { cols, rows, cw: g.cw || mapW / cols, ch: g.ch || mapH / rows, x0: g.x0 || 0, y0: g.y0 || 0 };
+}
+
 function drawGrid() {
-  const cols = 10, cw = mapW / cols, rows = Math.max(1, Math.round(mapH / cw)), ch = mapH / rows;
+  const { cols, rows, cw, ch, x0, y0 } = gridDef(), cl = (v, m) => Math.max(0, Math.min(m, v));
   ctx.save();
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
-  for (let i = 0; i <= cols; i++) { const [x, y0] = toScreen(i * cw, 0), [, y1] = toScreen(0, mapH); ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
-  for (let j = 0; j <= rows; j++) { const [x0, y] = toScreen(0, j * ch), [x1] = toScreen(mapW, 0); ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+  for (let i = 0; i <= cols; i++) { const mx = x0 + i * cw; if (mx < -0.5 || mx > mapW + 0.5) continue; const [x, ya] = toScreen(mx, 0), [, yb] = toScreen(0, mapH); ctx.moveTo(x, ya); ctx.lineTo(x, yb); }
+  for (let j = 0; j <= rows; j++) { const my = y0 + j * ch; if (my < -0.5 || my > mapH + 0.5) continue; const [xa, y] = toScreen(0, my), [xb] = toScreen(mapW, 0); ctx.moveTo(xa, y); ctx.lineTo(xb, y); }
   ctx.stroke();
   const fs = Math.max(10, Math.min(18, cw * view.s * 0.16));
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const [x, y] = toScreen(i * cw, j * ch);
+    const ax = x0 + i * cw, ay = y0 + j * ch;
+    if (mapW - ax < cw * 0.3 || mapH - ay < ch * 0.3) continue;      // quadrante quase todo fora do mapa: sem rótulo
+    const [x, y] = toScreen(cl(ax, mapW), cl(ay, mapH));
     label(String.fromCharCode(65 + i) + (j + 1), x + 4, y + fs + 2, fs, 'rgba(255,255,255,.85)');
   }
   ctx.restore();
 }
 
 export function gridRef(x, y) {
-  const cols = 10, cw = mapW / cols, rows = Math.max(1, Math.round(mapH / cw)), ch = mapH / rows;
-  const i = Math.max(0, Math.min(cols - 1, Math.floor(x / cw))), j = Math.max(0, Math.min(rows - 1, Math.floor(y / ch)));
+  const { cols, rows, cw, ch, x0, y0 } = gridDef();
+  const i = Math.max(0, Math.min(cols - 1, Math.floor((x - x0) / cw))), j = Math.max(0, Math.min(rows - 1, Math.floor((y - y0) / ch)));
   return String.fromCharCode(65 + i) + (j + 1);
 }
 export { CALLS, fmtAge };

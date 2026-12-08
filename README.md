@@ -1,4 +1,4 @@
-# MapGen Planner
+# General's Map Planner
 
 Planejador de estratégia sobre mapas de jogos (Arma Reforger e similares): posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
 
@@ -55,3 +55,7 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 - Conexão só pelo código: nome + 4 números (o "FM-" é implícito) + senha opcional.
 - Host pode remover jogadores da sala (aba Sala → ✕ remover; quem é removido não volta enquanto a sala existir).
 - Beep de alerta curto e suave. Novo ícone. Mapas: Khokhlovka e Valley View, cada um com versões "Upscale ESRGAN" e "Upscale ESRGAN 8x" (mesmas coordenadas do mapa original).
+
+## Ajustes pós-1.1
+- Nome: General's Map Planner. Removidas as variantes "ESRGAN 8x".
+- Grade: Khokhlovka A–J × 1–7; Valley View A–G × 1–7 (como no jogo); qualquer outro mapa carregado usa A–G × 1–7 dividindo a imagem.

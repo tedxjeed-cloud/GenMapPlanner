@@ -1,6 +1,6 @@
 {
   "appId": "com.mapgen.planner",
-  "appName": "MapGen Planner",
+  "appName": "General's Map Planner",
   "webDir": "www",
   "server": {
     "androidScheme": "http",

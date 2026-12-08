@@ -1,5 +1,5 @@
 'use strict';
-// Shell desktop (Windows/Linux/macOS) do MapGen Planner.
+// Shell desktop (Windows/Linux/macOS) do General's Map Planner.
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -13,7 +13,7 @@ async function createWindow() {
   ui = await startRelay({ port: 0, host: '127.0.0.1', webRoot: path.join(__dirname, 'www') });
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 720, minHeight: 520, backgroundColor: '#12160f', title: 'MapGen Planner',
+    width: 1360, height: 860, minWidth: 720, minHeight: 520, backgroundColor: '#12160f', title: "General's Map Planner",
     icon: path.join(__dirname, 'www', 'icon-512.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
