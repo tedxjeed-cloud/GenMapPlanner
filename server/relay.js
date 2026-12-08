@@ -61,11 +61,12 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
         if (!code) return send(ws, { t: 'error', code: 'room', msg: 'Informe o código da sala' });
         let r = rooms.get(code), fresh = false;
         if (!r) {
-          r = { code, pass: m.pass || '', hostId: String(m.id), guestEdit: true, map: null, icons: new Map(), objects: new Map(), tomb: new Map(), clients: new Map(), last: Date.now() };
+          r = { code, pass: m.pass || '', hostId: String(m.id), guestEdit: true, banned: new Set(), map: null, icons: new Map(), objects: new Map(), tomb: new Map(), clients: new Map(), last: Date.now() };
           rooms.set(code, r); fresh = true; log('sala criada ' + code);
         } else if (r.pass && r.pass !== (m.pass || '')) {
           return send(ws, { t: 'error', code: 'pass', msg: 'Senha da sala incorreta' });
         }
+        if (r.banned && r.banned.has(String(m.id))) return send(ws, { t: 'error', code: 'kicked', msg: 'O host removeu você desta sala' });
         room = r;
         me = { id: String(m.id), name: String(m.name || 'Jogador').slice(0, 24) };
         for (const [w2, c] of r.clients) if (c.id === me.id) { r.clients.delete(w2); try { w2.close(); } catch {} }
@@ -119,6 +120,14 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
           if (!isHost && !room.guestEdit) return;
           room.icons.set(ic.id, { id: ic.id.slice(0, 40), name: String(ic.name || '').slice(0, 60), group: String(ic.group || '').slice(0, 40), data: ic.data, frame: ic.frame !== false });
           broadcast(room, { t: 'icon', icon: room.icons.get(ic.id) }, ws);
+          break;
+        }
+        case 'kick': {
+          if (!isHost || !m.id || String(m.id) === me.id) return;
+          room.banned.add(String(m.id));
+          for (const [w2, c] of room.clients) if (c.id === String(m.id)) { send(w2, { t: 'kicked' }); room.clients.delete(w2); setTimeout(() => { try { w2.close(); } catch {} }, 100); }
+          broadcast(room, { t: 'users', users: usersOf(room) });
+          broadcast(room, { t: 'cursor', id: String(m.id), gone: true });
           break;
         }
         case 'ping':

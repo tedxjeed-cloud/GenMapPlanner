@@ -29,7 +29,7 @@ npm install
 # Android (precisa JDK 21, Android SDK e Node >= 24)
 npx cap sync android && cd android && ./gradlew assembleDebug
 #   -> android/app/build/outputs/apk/debug/app-debug.apk
-# Windows (gera dist/MapGenPlanner-win32-x64.zip; roda em Linux/Mac/Win)
+# Windows (gera dist/MapGenPlanner-v1.1.0-win32-x64.zip; roda em Linux/Mac/Win)
 tools/build-desktop.sh win32
 # Servidor / versão web
 npm start
@@ -50,3 +50,8 @@ Estrutura: `www/` (app, HTML/JS puro), `server/` (salas), `desktop/` (Electron),
 ## Jogar pela internet (sem VPN) — túnel do Cloudflare
 
 No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app inicia o `cloudflared` (incluído no zip em `resources/bin/`, binário oficial da Cloudflare, licença Apache-2.0, https://github.com/cloudflare/cloudflared) e mostra um endereço `https://….trycloudflare.com` + botão **Copiar convite**. Os outros jogadores abrem o endereço no navegador do celular (ou colam no app) e entram com o código da sala. O endereço muda a cada vez; o PC do host precisa ficar ligado. SHA-256 do `cloudflared.exe` incluído: `d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba`.
+
+## v1.1
+- Conexão só pelo código: nome + 4 números (o "FM-" é implícito) + senha opcional.
+- Host pode remover jogadores da sala (aba Sala → ✕ remover; quem é removido não volta enquanto a sala existir).
+- Beep de alerta curto e suave. Novo ícone. Mapas: Khokhlovka e Valley View, cada um com versões "Upscale ESRGAN" e "Upscale ESRGAN 8x" (mesmas coordenadas do mapa original).

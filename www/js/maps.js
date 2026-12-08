@@ -1,7 +1,12 @@
 // Mapas embutidos, importação de mapas próprios e upscale (Lanczos/bicúbico do navegador + nitidez).
+// lw/lh = tamanho lógico do mapa original: as versões "Upscale" usam as mesmas coordenadas (posições e grade não mudam)
 export const BUNDLED = [
-  { id: 'mapa1', name: 'Mapa 1 — Vila / campos (topográfico)', src: 'maps/mapa1.webp' },
-  { id: 'mapa2', name: 'Mapa 2 — Cidade / bosque (satélite)', src: 'maps/mapa2.webp' },
+  { id: 'mapa1', name: 'Khokhlovka', src: 'maps/mapa1.webp' },
+  { id: 'mapa1e', name: 'Khokhlovka (Upscale ESRGAN)', src: 'maps/mapa1-esrgan.webp', lw: 1183, lh: 786 },
+  { id: 'mapa1e8', name: 'Khokhlovka (Upscale ESRGAN 8x)', src: 'maps/mapa1-esrgan8x.webp', lw: 1183, lh: 786 },
+  { id: 'mapa2', name: 'Valley View', src: 'maps/mapa2.webp' },
+  { id: 'mapa2e', name: 'Valley View (Upscale ESRGAN)', src: 'maps/mapa2-esrgan.webp', lw: 932, lh: 843 },
+  { id: 'mapa2e8', name: 'Valley View (Upscale ESRGAN 8x)', src: 'maps/mapa2-esrgan8x.webp', lw: 932, lh: 843 },
 ];
 const lowMem = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
 export const MAX_PIXELS = lowMem ? 64e6 : 150e6; // limite de memória do upscale

@@ -168,13 +168,10 @@
   <h3>Sala / conexão</h3>
   <div id="netForm">
     <label>Seu nome (aparece nas posições) <input id="inName" maxlength="24" placeholder="Ex.: Silva"></label>
-    <label>Código da sala (ex.: FM-1234) <span class="inline"><input id="inRoom" maxlength="96" placeholder="FM-1234" autocapitalize="characters"><button id="btnGenRoom" type="button">🎲</button></span></label>
-    <details id="advNet"><summary>Avançado: servidor próprio / senha</summary>
-      <label>Servidor <input id="inUrl" placeholder="vazio se tiver um código FM-1234" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Senha (opcional) <input id="inPass" type="password" maxlength="64"></label>
-    </details>
-    
-    <p class="hint">Quem cria a sala primeiro vira <b>host</b> e sobe o plano atual. Os demais só digitam o código (ou colam o link do convite) e recebem o plano.</p>
+    <label>Código da sala <span class="inline code"><b class="pre">FM-</b><input id="inRoom" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="1234" autocomplete="off"><button id="btnGenRoom" type="button" title="Sortear código">🎲</button></span></label>
+    <label>Senha (opcional) <input id="inPass" type="password" maxlength="64" autocomplete="off"></label>
+    <input id="inUrl" type="hidden">
+    <p class="hint">Quem cria a sala primeiro vira <b>host</b> e sobe o plano atual. Os demais só digitam os 4 números do código (ou tocam no link do convite) e recebem o plano.</p>
     <div id="hostBox" hidden>
       <hr>
       <button id="btnHostPc" class="wide">🖥 Hospedar sala neste PC</button>

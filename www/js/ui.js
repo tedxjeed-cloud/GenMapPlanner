@@ -4,7 +4,7 @@ import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, cus
 import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
-import { Net, normalizeUrl, isShortCode, resolveCode, extractCode } from './net.js';
+import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -51,8 +51,8 @@ async function setMap(ref, { broadcast = false } = {}) {
     const img = await loadImage(src);
     if (tk !== mapToken) return false;
     baseImg = img;
-    S.mapRef = { id: ref.id, name: ref.name || (b && b.name) || 'Mapa personalizado', ...(ref.data ? { data: ref.data } : {}) };
-    S.map = { id: ref.id, name: S.mapRef.name, w: img.naturalWidth, h: img.naturalHeight };
+    S.mapRef = { id: ref.id, name: (b && b.name) || ref.name || 'Mapa personalizado', ...(ref.data ? { data: ref.data } : {}) };
+    S.map = { id: ref.id, name: S.mapRef.name, w: (b && b.lw) || img.naturalWidth, h: (b && b.lh) || img.naturalHeight };
     $('#mapName').textContent = S.mapRef.name;
     await rebuildBitmap(false, tk);
     if (broadcast && net.isOpen && S.isHost) net.send({ t: 'map', map: S.mapRef });
@@ -65,7 +65,7 @@ async function rebuildBitmap(keepView, tk = mapToken) {
   busy(true, 'Aplicando resolução…');
   const r = await buildMapBitmap(baseImg, +prefs.res, prefs.sharp);
   if (tk !== mapToken) return;
-  setMapBitmap(r.source, baseImg.naturalWidth, baseImg.naturalHeight, keepView);
+  setMapBitmap(r.source, S.map.w, S.map.h, keepView);
   const w = r.source.width || r.source.naturalWidth, h = r.source.height || r.source.naturalHeight;
   $('#resInfo').textContent = `Resolução em uso: ${r.factor.toFixed(r.factor % 1 ? 1 : 0)}× — ${w}×${h} px` + (+prefs.res > r.factor + 0.01 ? ` (limitado de ${prefs.res}× por memória)` : '');
   busy(false);
@@ -413,7 +413,15 @@ function onStatus(st, msg) {
   updateRO(); renderRoom();
 }
 let actx;
-function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.connect(g); g.connect(actx.destination); o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.frequency.setValueAtTime(660, actx.currentTime + 0.12); o.stop(actx.currentTime + 0.26); } catch {} }
+function beep() { // beep curto e suave (~0.1 s)
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = 740; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.045, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.start(t); o.stop(t + 0.12);
+  } catch {}
+}
 function alertCall(o) {
   const call = o.k === 'call', d = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type]; if (!d) return;
   const verb = call ? 'chamou' : o.type.startsWith('enemy') ? 'sinalizou' : 'ordenou';
@@ -456,6 +464,7 @@ async function onMessage(m) {
     case 'ping': addPing(m.x, m.y, m.color, m.name); break;
     case 'cursor': setCursor(m.id, m.x, m.y, m.name, m.gone); break;
     case 'denied': toast('Você não tem permissão para editar nesta sala'); break;
+    case 'kicked': net.close(true); S.users = []; S.room = null; S.joined = false; S.isHost = false; setCursor('*', 0, 0, '', true); onStatus('closed'); renderRoom(); toast('O host removeu você da sala', 5000); break;
     case 'error': net.close(true); onStatus('error', m.msg); $('#dNet').showModal(); break;
   }
 }
@@ -488,34 +497,35 @@ async function onWelcome(m) {
   store.set('room', cfg.room);
   onStatus('open'); redraw();
 }
+const originMode = () => !dsk && /^https?:/.test(location.protocol) && !/^(localhost|127\.|capacitor)/.test(location.hostname);
 async function connectNow() {
-  const name = $('#inName').value.trim(); let room = $('#inRoom').value.trim().toUpperCase(), raw = $('#inUrl').value.trim();
+  const name = $('#inName').value.trim(), digits = $('#inRoom').value.replace(/\D/g, '');
   if (!name) return toast('Informe seu nome');
-  if (!room) return toast('Informe o código da sala');
-  if (isShortCode(room)) room = extractCode(room); // aceita colar o link do convite inteiro
-  if (isShortCode(room) && !raw) {
-    try { toast('Procurando a sala ' + room + '…'); const r = await resolveCode(room); raw = r.url; room = r.room; $('#inRoom').value = room; }
+  if (digits.length !== 4) return toast('Digite os 4 números do código da sala');
+  const room = 'FM-' + digits; let raw = $('#inUrl').value.trim();   // inUrl só é preenchido pelo "Hospedar neste PC"
+  if (!raw && originMode()) raw = location.origin;                   // página aberta pelo link do host: servidor = esta página
+  if (!raw) {
+    try { toast('Procurando a sala ' + room + '…'); raw = (await resolveCode(room)).url; }
     catch (e) { return toast(e.message, 4000); }
   }
   const url = normalizeUrl(raw);
-  if (!url) return toast('Informe o endereço do servidor');
-  S.me.name = name; store.set('name', name); store.set('url', isShortCode(room) ? '' : $('#inUrl').value.trim());
+  S.me.name = name; store.set('name', name); store.set('room', digits);
   if (S.room && S.room !== room) S.joined = false;
   cfg = { url, room, name, id: S.me.id, pass: $('#inPass').value };
-  net.connect(cfg); $('#dNet').close();
+  net.connect(cfg); $('#inUrl').value = ''; $('#dNet').close();
 }
 function openNet() {
   $('#inName').value = S.me.name || store.get('name', '');
-  $('#inRoom').value = $('#inRoom').value || store.get('room', '');
-  let u = store.get('url', '');
-  if (!u && !dsk && !/^(localhost|127\.|capacitor)/.test(location.hostname) && /^https?:/.test(location.protocol)) u = location.protocol === 'https:' ? location.origin : location.host;
-  $('#inUrl').value = $('#inUrl').value || u;
+  $('#inRoom').value = $('#inRoom').value || String(store.get('room', '')).replace(/\D/g, '').slice(0, 4);
   $('#hostBox').hidden = !dsk;
   $('#dNet').showModal();
 }
+const roomIn = $('#inRoom');
+roomIn.oninput = () => { roomIn.value = roomIn.value.replace(/\D/g, '').slice(0, 4); };
+roomIn.onpaste = (e) => { const c = extractCode((e.clipboardData || window.clipboardData).getData('text')); if (c) { e.preventDefault(); roomIn.value = c.slice(3); } };
 $('#btnNet').onclick = () => { if (net.wantOpen) { showTab('room'); } else openNet(); };
 $('#btnConnect').onclick = connectNow;
-$('#btnGenRoom').onclick = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; $('#inRoom').value = Array.from({ length: 5 }, () => a[Math.floor(Math.random() * a.length)]).join(''); };
+$('#btnGenRoom').onclick = () => { $('#inRoom').value = String(Math.floor(Math.random() * 10000)).padStart(4, '0'); };
 $('#btnHostPc').onclick = async () => {
   try {
     const r = await dsk.startHost();
@@ -531,11 +541,11 @@ $('#btnTunnel').onclick = async () => {
   const b = $('#btnTunnel'), info = $('#tunnelInfo'); b.disabled = true; info.textContent = 'Criando túnel… (até ~20 s)';
   try {
     const r = await dsk.startTunnel();
-    let code = $('#inRoom').value || '', link = r.url, note = '';
-    if (r.code) { code = r.code; $('#inRoom').value = code; link = r.link; }
+    let code = 'FM-' + ($('#inRoom').value || ''), link = r.url, note = '';
+    if (r.code) { code = r.code; $('#inRoom').value = code.slice(3); link = r.link; }
     else { link = r.url + '/?s=' + encodeURIComponent(code); if (r.dirError) note = '<br><small>(diretório de códigos indisponível: ' + esc(r.dirError) + ')</small>'; }
     const text = 'MapGen Planner — entre na sala ' + code + ':\n' + link;
-    info.innerHTML = (r.code ? 'Código da sala:<br><b style="font-size:26px;letter-spacing:2px">' + esc(code) + '</b><br>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<br><button id="btnCopyTunnel" class="wide">Copiar convite</button><button id="btnShareTunnel" class="wide">Compartilhar (WhatsApp, etc.)</button><br>Os jogadores tocam no link' + (r.code ? ' ou digitam <b>' + esc(code) + '</b> no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.';
+    info.innerHTML = (r.code ? 'Código da sala:<br><b style="font-size:26px;letter-spacing:2px">' + esc(code) + '</b><br>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<br><button id="btnCopyTunnel" class="wide">Copiar convite</button><button id="btnShareTunnel" class="wide">Compartilhar (WhatsApp, etc.)</button><br>Os jogadores tocam no link' + (r.code ? ' ou digitam <b>' + esc(code) + '</b> no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.<br><b>Agora toque em Conectar</b> para entrar na sala como host.';
     $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText(text).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
     $('#btnShareTunnel').onclick = () => { if (navigator.share) navigator.share({ text }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); };
   } catch (e) { info.textContent = 'Falhou: ' + e.message; }
@@ -550,10 +560,11 @@ function renderRoom() {
   }
   const st = S.connected ? '<span class="badge" style="background:#3fa34d">online</span>' : '<span class="badge">reconectando…</span>';
   el.innerHTML = `<p>Sala <b>${esc(S.room)}</b> ${st} ${S.isHost ? '<span class="badge">HOST</span>' : ''}</p>
-    <div>${S.users.map((u) => `<div class="user"><span class="dot"></span>${esc(u.name)} ${u.host ? '<span class="badge">host</span>' : ''} ${u.id === S.me.id ? '<small>(você)</small>' : ''}</div>`).join('') || '<p class="hint">—</p>'}</div>
+    <div>${S.users.map((u) => `<div class="user"><span class="dot"></span>${esc(u.name)} ${u.host ? '<span class="badge">host</span>' : ''} ${u.id === S.me.id ? '<small>(você)</small>' : ''}${S.isHost && u.id !== S.me.id ? ` <button class="kick" data-id="${esc(u.id)}" title="Remover da sala">✕ remover</button>` : ''}</div>`).join('') || '<p class="hint">—</p>'}</div>
     ${S.isHost ? `<hr style="border-color:#374030"><label class="chk"><input type="checkbox" id="rGuest" ${S.guestEdit ? 'checked' : ''}> Convidados podem editar</label>` : ''}
     <div class="row" style="margin-top:12px"><button id="rPing">📣 Chamar atenção</button><button id="rLeave" class="danger">Sair da sala</button></div>
     <p class="hint">Dica: segure <b>Alt</b>+clique (PC) ou use a ferramenta 📣 para marcar um ponto que todos veem por alguns segundos.</p>`;
+  el.querySelectorAll('.kick').forEach((b) => { b.onclick = () => { const u = S.users.find((x) => x.id === b.dataset.id); if (u && confirm('Remover ' + u.name + ' da sala? Ele não poderá voltar enquanto a sala existir.')) net.send({ t: 'kick', id: u.id }); }; });
   const g = $('#rGuest'); if (g) g.onchange = () => net.send({ t: 'settings', guestEdit: g.checked });
   $('#rPing').onclick = () => setTool('ping');
   $('#rLeave').onclick = () => { net.close(); S.users = []; S.room = null; S.joined = false; setCursor('*', 0, 0, '', true); renderRoom(); toast('Você saiu da sala. O plano atual continua salvo neste dispositivo.'); };
@@ -631,7 +642,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
   const inv = new URLSearchParams(location.search).get('s');
   if (inv) {
     history.replaceState(null, '', location.pathname);
-    openNet(); $('#inRoom').value = inv.toUpperCase();
+    openNet(); { const c = extractCode(inv); if (c) $('#inRoom').value = c.slice(3); }
     if (S.me.name || store.get('name', '')) { $('#inName').value = S.me.name || store.get('name', ''); connectNow(); } else { toast('Convite recebido: digite seu nome e toque em Conectar', 5000); $('#inName').focus(); }
   }
   window.__mgp = { S, net, setMap }; // útil para depuração/testes

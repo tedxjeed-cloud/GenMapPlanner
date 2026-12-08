@@ -55,7 +55,7 @@ export class Net {
 }
 
 // Código curto do diretório (ex.: FM-4821). Devolve {url, room} ou lança erro com mensagem amigável.
-export const extractCode = (c) => { const m = String(c || '').toUpperCase().match(/FM-?(\d{4})/); return m ? 'FM-' + m[1] : null; };
+export const extractCode = (c) => { c = String(c || '').toUpperCase(); const m = c.match(/FM-?(\d{4})/) || c.trim().match(/^(\d{4})$/); return m ? 'FM-' + m[1] : null; };
 export const isShortCode = (c) => !!extractCode(c);
 export async function resolveCode(code) {
   const cfg = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
