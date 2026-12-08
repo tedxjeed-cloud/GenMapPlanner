@@ -32,6 +32,7 @@
       <button data-tool="circle" title="Área circular (O)">◯</button>
       <button data-tool="text" title="Texto (T)">T</button>
       <button data-tool="erase" title="Borracha (E)">🧽</button>
+      <button data-tool="call" title="Chamado: artilharia / rajada aérea (C)">📡</button>
       <button data-tool="ping" title="Chamar atenção no mapa (G)">📣</button>
     </nav>
 
@@ -53,6 +54,9 @@
       </div>
       <div class="tabbody">
         <section id="tab-icons">
+          <div class="callbox"><div class="hint" style="margin:0 0 4px">📡 Chamados em tempo real</div>
+            <div class="row" style="margin-bottom:4px"><button id="callArty" class="callbtn">💥 Artilharia</button><button id="callAir" class="callbtn">✈ Rajada aérea</button></div>
+            <div class="hint" id="callHelp" style="margin:0"></div></div>
           <div class="row colors" id="colorRow"></div>
           <div class="row"><label>Tamanho do ícone <span class="inline"><input type="range" id="optSize" min="0.1" max="2" step="0.05" value="0.35"><input type="number" id="optSizeNum" min="0.05" max="5" step="0.05" value="0.35" style="width:72px" title="Digite o valor"></span></label></div>
           <div class="row">

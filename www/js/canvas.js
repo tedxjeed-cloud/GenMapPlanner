@@ -94,6 +94,7 @@ function draw() {
   for (const o of objs) if (o.k === 'line') drawLine(o);
   for (const o of objs) if (o.k === 'text') drawText(o);
   for (const o of objs) if (o.k === 'unit') drawUnit(o);
+  for (const o of objs) if (o.k === 'call') drawCall(o);
   if (preview) drawPreview(preview);
   // cursores remotos
   for (const [id, c] of cursors) {
@@ -140,6 +141,50 @@ function drawGrid() {
     label(String.fromCharCode(65 + i) + (j + 1), x + 4, y + fs + 2, fs, 'rgba(255,255,255,.85)');
   }
   ctx.restore();
+}
+
+export function gridRef(x, y) {
+  const cols = 10, cw = mapW / cols, rows = Math.max(1, Math.round(mapH / cw)), ch = mapH / rows;
+  const i = Math.max(0, Math.min(cols - 1, Math.floor(x / cw))), j = Math.max(0, Math.min(rows - 1, Math.floor(y / ch)));
+  return String.fromCharCode(65 + i) + (j + 1);
+}
+export const CALLS = { arty: { name: 'ARTILHARIA', color: '#ff5a2a' }, air: { name: 'RAJADA AÉREA', color: '#ffd23a' } };
+export const fmtAge = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+
+function drawCall(o, ghost) {
+  const def = CALLS[o.type] || CALLS.arty, col = def.color, now = Date.now(), age = now - (o.t || now), done = o.status === 'done';
+  const recent = !ghost && !done && age < 60000, sel = S.sel.has(o.id), ph = (performance.now() % 1400) / 1400;
+  ctx.save(); ctx.globalAlpha = ghost ? 0.75 : done ? 0.45 : 1;
+  let lx, ly;
+  if (o.type === 'air') {
+    const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), a = Math.atan2(y2 - y1, x2 - x1), w = Math.max(12, (o.w || 20) * view.s);
+    ctx.lineCap = 'round'; ctx.setLineDash([]);
+    ctx.strokeStyle = col + '33'; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.setLineDash([10, 7]); ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+    const L = 16;
+    ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x2 + Math.cos(a) * 4, y2 + Math.sin(a) * 4); ctx.lineTo(x2 - Math.cos(a - 0.5) * L, y2 - Math.sin(a - 0.5) * L); ctx.lineTo(x2 - Math.cos(a + 0.5) * L, y2 - Math.sin(a + 0.5) * L); ctx.closePath(); ctx.stroke(); ctx.fill();
+    // avião estilizado no início
+    ctx.save(); ctx.translate(x1, y1); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(13, 0); ctx.lineTo(-4, -4); ctx.lineTo(-7, -13); ctx.lineTo(-10, -13); ctx.lineTo(-8, -3); ctx.lineTo(-12, -2); ctx.lineTo(-13, -6); ctx.lineTo(-15, -6); ctx.lineTo(-15, 6); ctx.lineTo(-13, 6); ctx.lineTo(-12, 2); ctx.lineTo(-8, 3); ctx.lineTo(-10, 13); ctx.lineTo(-7, 13); ctx.lineTo(-4, 4); ctx.closePath();
+    ctx.fill(); ctx.stroke(); ctx.restore();
+    lx = (x1 + x2) / 2; ly = (y1 + y2) / 2 - w / 2 - 8;
+    if (recent) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x1, y1, 8 + ph * 40, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  } else {
+    const [x, y] = toScreen(o.x, o.y), r = Math.max(16, (o.r || 30) * view.s);
+    ctx.fillStyle = col + '2e'; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([12, 7]);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(x - r - 6, y); ctx.lineTo(x - 6, y); ctx.moveTo(x + 6, y); ctx.lineTo(x + r + 6, y); ctx.moveTo(x, y - r - 6); ctx.lineTo(x, y - 6); ctx.moveTo(x, y + 6); ctx.lineTo(x, y + r + 6); ctx.stroke();
+    ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke();
+    lx = x; ly = y - r - 12;
+    if (recent) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * (0.4 + ph * 0.9), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  const t1 = (done ? '✔ ' : '') + def.name + ' · ' + gridRef(o.x, o.y), t2 = [o.by_name, ghost ? '' : done ? 'executado' : fmtAge(age)].filter(Boolean).join(' · ');
+  label(t1, lx, ly, 13, col, 'center'); if (t2) label(t2, lx, ly + 14, 11, '#fff', 'center');
+  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.strokeRect(lx - 70, ly - 14, 140, 32); ctx.setLineDash([]); }
+  ctx.restore();
+  if (recent) animUntil = Math.max(animUntil, performance.now() + 100);
 }
 
 function drawUnit(o) {
@@ -235,6 +280,7 @@ function drawText(o) {
 function drawPreview(p) {
   if (p.k === 'line') drawLine(p.o, true);
   else if (p.k === 'area') drawArea(p.o, true);
+  else if (p.k === 'call') drawCall(p.o, true);
   else if (p.k === 'unit') {
     drawUnit(p.o);
   }
@@ -257,11 +303,15 @@ function hitObj(o, sx, sy, tol) {
     }
     return false;
   }
+  if (o.k === 'call') {
+    if (o.type === 'air') { const [ax, ay] = toScreen(o.x, o.y), [bx, by] = toScreen(o.x2, o.y2); return distSeg(sx, sy, ax, ay, bx, by) <= Math.max(14, (o.w || 20) * view.s / 2); }
+    const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = Math.max(16, (o.r || 30) * view.s); return d <= r + 6;
+  }
   if (o.k === 'area') { const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = o.r * view.s; return Math.abs(d - r) <= tol || (r < 30 && d <= r); }
   return false;
 }
 export function hitTest(sx, sy, tol = 9) {
-  const pr = { unit: 0, text: 1, line: 2, area: 3 };
+  const pr = { unit: 0, call: 1, text: 2, line: 3, area: 4 };
   const list = [...S.objects.values()].sort((a, b) => pr[a.k] - pr[b.k] || b.rev - a.rev);
   return list.find((o) => hitObj(o, sx, sy, tol)) || null;
 }
@@ -328,6 +378,7 @@ function begin(e, p, forcePan) {
   if (forcePan || tool === 'pan') return panAction(p);
   if (tool === 'ping') { act = null; const [x, y] = toMap(p.x, p.y); addPing(x, y, S.color, S.me.name); hooks.onPing(x, y); return null; }
   if (tool === 'select') return selectAction(e, p);
+  if (tool === 'call') return callAction(p);
   if (!canEdit()) { hooks.toast('A sala está em modo somente leitura (apenas o host edita)'); return panAction(p); }
   switch (tool) {
     case 'unit': return unitAction(p);
@@ -372,7 +423,7 @@ function selectAction(e, p) {
       moved = true;
       live(before.map((b) => {
         const o = clone(b);
-        if (o.k === 'line') o.pts = o.pts.map((pt) => [pt[0] + dx, pt[1] + dy]); else { o.x += dx; o.y += dy; }
+        if (o.k === 'line') o.pts = o.pts.map((pt) => [pt[0] + dx, pt[1] + dy]); else { o.x += dx; o.y += dy; if (o.x2 !== undefined) { o.x2 += dx; o.y2 += dy; } }
         return { a: 'set', o };
       }));
     },
@@ -436,6 +487,21 @@ function circleAction(p) {
     up(q) {
       preview = null; if (Math.hypot(q.x - p.x, q.y - p.y) < 8) return;
       commit([{ a: 'set', o: { ...mk(), id: uid(), x: +c[0].toFixed(1), y: +c[1].toFixed(1), r: +r.toFixed(1) } }]);
+    },
+  };
+}
+function callAction(p) {
+  const a = toMap(p.x, p.y), type = S.callType; let b = a, drag = false;
+  const mk = () => type === 'air' ? { id: 'p', k: 'call', type, x: a[0], y: a[1], x2: b[0], y2: b[1], w: 20, by_name: '' }
+    : { id: 'p', k: 'call', type, x: a[0], y: a[1], r: drag ? Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1])) : 30, by_name: '' };
+  return {
+    move(q) { b = toMap(q.x, q.y); drag = Math.hypot(q.x - p.x, q.y - p.y) > 8; if (drag || type === 'arty') preview = { k: 'call', o: mk() }; redraw(); },
+    up(q) {
+      preview = null;
+      if (type === 'air' && !drag) { hooks.toast('Arraste no mapa para definir a direção da rajada aérea'); return; }
+      const o = { ...mk(), id: uid(), x: +a[0].toFixed(1), y: +a[1].toFixed(1), t: Date.now(), by_name: S.me.name || 'Jogador', status: 'active', note: '' };
+      if (o.type === 'air') { o.x2 = +b[0].toFixed(1); o.y2 = +b[1].toFixed(1); } else o.r = +o.r.toFixed(1);
+      commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o);
     },
   };
 }

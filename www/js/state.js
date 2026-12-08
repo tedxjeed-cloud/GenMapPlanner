@@ -20,6 +20,7 @@ export const S = {
   color: '#2f7de1',
   opts: { arrow: true, dash: false, width: 4, size: 1, fontSize: 16 },
   grid: false,
+  callType: 'arty',
 };
 
 let lastRev = 0;

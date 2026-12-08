@@ -83,8 +83,11 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
 
       switch (m.t) {
         case 'ops': {
-          if (!isHost && !room.guestEdit) return send(ws, { t: 'denied' });
           if (!Array.isArray(m.ops)) return;
+          if (!isHost && !room.guestEdit) {
+            const callOnly = m.ops.every((op) => (op.a === 'set' && op.o && op.o.k === 'call') || (op.a === 'del' && room.objects.get(op.id) && room.objects.get(op.id).k === 'call'));
+            if (!callOnly) return send(ws, { t: 'denied' });
+          }
           for (const op of m.ops) {
             if (op.a === 'set' && op.o && op.o.id) {
               const cur = room.objects.get(op.o.id), t = room.tomb.get(op.o.id);

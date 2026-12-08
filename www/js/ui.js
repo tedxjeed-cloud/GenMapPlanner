@@ -1,7 +1,7 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { S, on, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor } from './canvas.js';
+import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, CALLS, fmtAge } from './canvas.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
@@ -94,15 +94,22 @@ $('#btnOpenMap').onclick = async () => {
 };
 
 // ---------- ferramentas ----------
-const TOOL_KEYS = { v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+const TOOL_KEYS = { c: 'call', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+function updateCallUI() {
+  $('#callArty').classList.toggle('on', S.tool === 'call' && S.callType === 'arty');
+  $('#callAir').classList.toggle('on', S.tool === 'call' && S.callType === 'air');
+  $('#callHelp').textContent = S.tool !== 'call' ? 'Escolha o tipo e marque no mapa. Todos na sala são avisados na hora.' : S.callType === 'air' ? 'Arraste no mapa: do ponto de entrada até o fim da rajada.' : 'Toque no alvo (arraste para definir o raio).';
+}
+$('#callArty').onclick = () => { S.callType = 'arty'; setTool('call'); };
+$('#callAir').onclick = () => { S.callType = 'air'; setTool('call'); };
 function setTool(t) {
-  S.tool = t;
+  S.tool = t; updateCallUI();
   $$('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
   $('#stage').style.cursor = t === 'pan' ? 'grab' : t === 'select' ? 'default' : 'crosshair';
   updateRO();
 }
 $$('#tools button').forEach((b) => (b.onclick = () => { setTool(b.dataset.tool); if (b.dataset.tool === 'unit') showTab('icons'); }));
-function updateRO() { $('#roBadge').hidden = canEdit(); }
+function updateRO() { $('#roBadge').hidden = canEdit(); $('#roBadge').textContent = '👁 Somente leitura (chamados 📡 liberados)'; }
 
 // ---------- painel: abas ----------
 const mobile = () => matchMedia('(max-width:760px)').matches;
@@ -190,7 +197,7 @@ const selKey = () => [...S.sel].sort().join(',');
 function selObjs() { return [...S.sel].map((id) => S.objects.get(id)).filter(Boolean); }
 let snap = null;
 function editField(id, patch, final) {
-  const cur = S.objects.get(id); if (!cur || !canEdit()) return;
+  const cur = S.objects.get(id); if (!cur || !(canEdit() || cur.k === 'call')) return;
   if (!snap || snap.id !== id) snap = { id, before: clone(cur) };
   live([{ a: 'set', o: { ...clone(cur), ...patch } }]);
   if (final) { const after = clone(S.objects.get(id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: snap.before }]); snap = null; }
@@ -214,6 +221,11 @@ function renderInspector(force) {
       <div class="row"><label>Tamanho<span class="inline"><input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"><input type="number" data-f="size" min="0.05" max="5" step="0.05" value="${+(o.size || 1).toFixed(2)}" style="width:72px"></span></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
+    } else if (o.k === 'call') {
+      const def = CALLS[o.type] || CALLS.arty;
+      h += `<p><b style="color:${def.color}">${def.name}</b> · ${gridRef(o.x, o.y)}<br><small class="hint">por ${esc(o.by_name || '—')} · ${o.status === 'done' ? 'executado' : 'há ' + fmtAge(Date.now() - (o.t || Date.now()))}</small></p>
+      <label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>
+      <div class="row"><button id="cDone">${o.status === 'done' ? '↺ Reativar' : '✔ Marcar como executado'}</button><button id="cDel" class="danger">Cancelar chamado</button></div>`;
     } else if (o.k === 'text') {
       h += `<label class="field">Texto<textarea data-f="text" rows="2">${esc(o.text)}</textarea></label><div class="row"><label>Tamanho<input type="range" data-f="size" min="10" max="48" step="1" value="${o.size || 16}"></label></div>`;
     } else if (o.k === 'line') {
@@ -224,9 +236,10 @@ function renderInspector(force) {
       <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div><p class="hint">Arraste a alça branca na borda para mudar o raio.</p>`;
     }
   } else h += `<p class="hint">${objs.length} objetos selecionados. Arraste para mover todos juntos. Use as cores acima para recolorir.</p>`;
-  h += `<div class="row"><button id="iDup">⧉ Duplicar</button><button id="iCenter">◎ Centralizar</button><button id="iDel" class="danger">🗑 Excluir</button></div>`;
+  if (objs.length === 1 && objs[0].k === 'call') h += '';
+  else h += `<div class="row"><button id="iDup">⧉ Duplicar</button><button id="iCenter">◎ Centralizar</button><button id="iDel" class="danger">🗑 Excluir</button></div>`;
   el.innerHTML = h;
-  if (ro) { $$('input,textarea,button', el).forEach((x) => { if (x.id !== 'iCenter') x.disabled = true; }); }
+  if (ro && objs[0].k !== 'call') { $$('input,textarea,button', el).forEach((x) => { if (x.id !== 'iCenter') x.disabled = true; }); }
 
   $$('[data-f]', el).forEach((inp) => {
     const f = inp.dataset.f, id = objs[0].id;
@@ -238,9 +251,9 @@ function renderInspector(force) {
   const rot = $('#rotOn', el);
   if (rot) rot.onchange = () => { const r = $('[data-f=rot]', el); r.disabled = !rot.checked; editField(objs[0].id, { rot: rot.checked ? +r.value : null }, true); };
   $$('#inspIcons .ib', el).forEach((b) => (b.onclick = () => { editField(objs[0].id, { icon: b.dataset.i }, true); renderInspector(true); }));
-  $('#iDel', el).onclick = deleteSelection;
-  $('#iDup', el).onclick = duplicateSelection;
-  $('#iCenter', el).onclick = () => centerSel();
+  if ($('#iDel', el)) { $('#iDel', el).onclick = deleteSelection; $('#iDup', el).onclick = duplicateSelection; $('#iCenter', el).onclick = () => centerSel(); }
+  if ($('#cDel', el)) $('#cDel', el).onclick = () => { const id = objs[0].id; commit([{ a: 'del', id }]); S.sel = new Set(); renderInspector(true); };
+  if ($('#cDone', el)) $('#cDone', el).onclick = () => { const o = clone(objs[0]); o.status = o.status === 'done' ? 'active' : 'done'; commit([{ a: 'set', o }]); renderInspector(true); };
 }
 function deleteSelection() {
   if (!canEdit() || !S.sel.size) return;
@@ -269,12 +282,15 @@ hooks.onSelect = (open, placed) => {
 let listT;
 function renderList() {
   const only = $('#onlyMine').checked, me = S.me.name;
+  const calls = listObjects().filter((o) => o.k === 'call').sort((a, b) => (b.t || 0) - (a.t || 0));
+  const callsHtml = calls.length ? '<div class="hint">📡 Chamados</div><div class="ulist">' + calls.map((o) => { const d = CALLS[o.type] || CALLS.arty; return `<div class="it" data-call="${o.id}" style="border-color:${d.color}"><div style="font-size:22px">${o.type === 'air' ? '✈' : '💥'}</div><div><b style="color:${d.color}">${d.name}</b> · ${gridRef(o.x, o.y)}<br><small>${esc(o.by_name || '')} · ${o.status === 'done' ? 'executado' : 'há ' + fmtAge(Date.now() - (o.t || Date.now()))}</small></div></div>`; }).join('') + '</div><hr style="border-color:#374030">' : '';
   const units = listObjects().filter((o) => o.k === 'unit' && (!only || (me && o.owner === me)))
     .sort((a, b) => (a.owner || '~').localeCompare(b.owner || '~') || (a.label || '').localeCompare(b.label || ''));
-  $('#unitList').innerHTML = units.length ? '<div class="ulist">' + units.map((o) => {
+  $('#unitList').innerHTML = callsHtml + (units.length ? '<div class="ulist">' + units.map((o) => {
     const ic = ICON_BY_ID[o.icon] || ICON_BY_ID.rifle;
     return `<div class="it ${me && o.owner === me ? 'mine' : ''}" data-id="${o.id}"><img src="${iconUri(o.icon, o.color)}" alt=""><div><b>${esc(o.label || ic.name)}</b><br><small>${o.owner ? '👤 ' + esc(o.owner) : '— sem jogador —'}${o.note ? ' · ' + esc(o.note.slice(0, 40)) : ''}</small></div></div>`;
-  }).join('') + '</div>' : '<p class="hint">Nenhuma posição ainda. Escolha um ícone na aba "Ícones" e toque no mapa.</p>';
+  }).join('') + '</div>' : '<p class="hint">Nenhuma posição ainda. Escolha um ícone na aba "Ícones" e toque no mapa.</p>');
+  $$('#unitList [data-call]').forEach((el) => (el.onclick = () => { const o = S.objects.get(el.dataset.call); if (!o) return; S.sel = new Set([o.id]); centerOn(o.x, o.y, 1.2); redraw(); renderInspector(); showTab('obj'); }));
   $$('#unitList .it').forEach((el) => (el.onclick = () => {
     const o = S.objects.get(el.dataset.id); if (!o) return;
     S.sel = new Set([o.id]); centerOn(o.x, o.y, 1.2); redraw(); renderInspector();
@@ -301,6 +317,16 @@ function onStatus(st, msg) {
   if (st !== 'open') { S.isHost = false; }
   updateRO(); renderRoom();
 }
+let actx;
+function beep() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.connect(g); g.connect(actx.destination); o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.08; o.start(); o.frequency.setValueAtTime(660, actx.currentTime + 0.12); o.stop(actx.currentTime + 0.26); } catch {} }
+function alertCall(o) {
+  const d = CALLS[o.type] || CALLS.arty;
+  toast(`📡 ${o.by_name || 'Alguém'} chamou ${d.name} em ${gridRef(o.x, o.y)}`, 5000);
+  beep(); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
+  addPing(o.x, o.y, d.color, '');
+}
+setInterval(() => { if (document.hidden) return; if (activeTab() === 'list') renderList(); }, 1000);
+hooks.onCallPlaced = () => { if (net.isOpen) toast('Chamado enviado a todos na sala', 2500); };
 function sendOps(ops) { if (!net.isOpen) return; net.send({ t: 'ops', ops }); }
 on('local-ops', (ops) => {
   if (!net.isOpen) return;
@@ -313,7 +339,10 @@ async function onMessage(m) {
   switch (m.t) {
     case 'welcome': return onWelcome(m);
     case 'icon': registerIcon(m.icon); saveIcons(); buildPalette(); redraw(); break;
-    case 'ops': applyOps(m.ops); redraw(); break;
+    case 'ops': {
+      const fresh = m.ops.filter((op) => op.a === 'set' && op.o.k === 'call' && !S.objects.has(op.o.id) && !S.tomb.has(op.o.id) && Date.now() - (op.o.t || 0) < 30000).map((op) => op.o);
+      applyOps(m.ops); redraw(); fresh.forEach(alertCall); break;
+    }
     case 'users': S.users = m.users; $('#netTxt').textContent = `Sala ${S.room} · ${S.users.length}`; renderRoom(); if (activeTab() === 'obj') renderInspector(true); break;
     case 'map': if (m.map) await setMap(m.map); break;
     case 'settings': S.guestEdit = m.guestEdit; updateRO(); renderRoom(); toast(S.guestEdit ? 'O host liberou a edição para todos' : 'O host travou a edição (somente leitura)'); break;
