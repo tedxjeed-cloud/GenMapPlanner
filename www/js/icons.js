@@ -36,7 +36,7 @@ export const ICONS = [
   },
   {
     id: 'recon', name: 'Reconhecimento (Recon)', cat: 1,
-    g: `<g fill="none" stroke="#000" stroke-width="5"><circle cx="19" cy="32" r="9.5"/><circle cx="45" cy="32" r="9.5"/><path d="M28 31H36" stroke-width="5.5"/></g>`,
+    g: `<path fill="#000" fill-rule="evenodd" d="M13 20Q13 15 18 15L22 15Q27 15 27 20L27 23L37 23L37 20Q37 15 42 15L46 15Q51 15 51 20L51 25Q56 28 56 36C56 43 51 48 44.500 48C39 48 36 45 35 41L29 41C28 45 25 48 19.500 48C13 48 8 43 8 36Q8 28 13 25ZM27 36A7.500 7.500 0 1 0 12 36A7.500 7.500 0 1 0 27 36ZM52 36A7.500 7.500 0 1 0 37 36A7.500 7.500 0 1 0 52 36Z"/>`,
   },
   {
     id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
