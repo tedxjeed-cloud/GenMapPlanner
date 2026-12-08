@@ -26,7 +26,6 @@ export const ICONS = [
   { id: 'hq', name: 'Quartel / QG', cat: 0, g: txt('HQ', 20) },
   // Especialistas
   { id: 'at', name: 'Anti-tanque (AT)', cat: 1, g: `<path ${S} d="M10 47L32 17L54 47"/>` + txt('AT', 13, 8) },
-  { id: 'aa', name: 'Anti-aéreo (AA)', cat: 1, g: txt('AA', 20) },
   { id: 'mg', name: 'Metralhadora (MG)', cat: 1, g: X(0.35) + txt('MG') },
   { id: 'ar', name: 'Fuzileiro automático (AR)', cat: 1, g: X(0.35) + txt('AR') },
   { id: 'gl', name: 'Granadeiro (GL)', cat: 1, g: X(0.35) + txt('GL') },
@@ -35,15 +34,18 @@ export const ICONS = [
     id: 'sniper', name: 'Sniper', cat: 1,
     g: `<circle cx="32" cy="32" r="10" ${S}/><path ${S} d="M32 14V24M32 40V50M14 32H24M40 32H50"/><circle cx="32" cy="32" r="2" fill="#fff"/>`,
   },
-  { id: 'recon', name: 'Reconhecimento (Recon)', cat: 1, g: `<path ${SW(4.4)} d="M8 48L56 16"/>` },
-  { id: 'radio', name: 'Operador de rádio (RTO)', cat: 1, g: `<path d="M40 15L23 35H33L25 50L45 27H34Z" fill="#fff"/>` },
+  {
+    id: 'recon', name: 'Reconhecimento (Recon)', cat: 1,
+    g: `<path ${SW(4.4)} d="M8 48L56 16"/><g fill="#0d1117" fill-opacity=".92" ${SW(3.2).replace('fill="none" ','')}><rect x="14" y="27" width="14" height="15" rx="5"/><rect x="36" y="27" width="14" height="15" rx="5"/><path d="M28 33H36M18 27V23H24V27M40 27V23H46V27"/></g>`,
+  },
+  {
+    id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
+    g: `<rect x="17" y="26" width="26" height="21" rx="3" ${SW(3.2)}/><path ${SW(3)} d="M38 26L45 11"/><circle cx="25" cy="33" r="2.8" fill="#fff"/><circle cx="35" cy="33" r="2.8" fill="#fff"/><path ${SW(2.4)} d="M22 40H38M22 44H38"/>`,
+  },
   { id: 'medic', name: 'Médico', cat: 1, g: `<path ${SW(6.5)} d="M32 17V47M17 32H47"/>` },
   { id: 'eng', name: 'Engenheiro (EN)', cat: 1, g: txt('EN', 20) },
-  { id: 'fo', name: 'Observador avançado (FO)', cat: 1, g: txt('FO', 20) },
   // Apoio
-  { id: 'mortar', name: 'Morteiro', cat: 2, g: `<circle cx="32" cy="27" r="9" ${S}/><path ${S} d="M32 36V49"/>` },
   { id: 'supply', name: 'Suprimentos', cat: 2, g: `<rect x="16" y="19" width="32" height="26" ${S}/><path ${S} d="M16 28H48M32 19V45"/>` },
-  { id: 'op', name: 'Posto de observação', cat: 2, g: `<path ${S} d="M32 16L50 47H14Z"/><circle cx="32" cy="38" r="3" fill="#fff"/>` },
   // Veículos
   { id: 'tank', name: 'Tanque', cat: 3, g: `<rect x="12" y="22" width="40" height="20" rx="10" ${S}/>` },
   { id: 'apc', name: 'Blindado (APC/IFV)', cat: 3, g: `<rect x="12" y="20" width="40" height="24" rx="12" ${S}/><path ${SW(3)} d="M24 27L40 37M40 27L24 37"/>` },
@@ -52,14 +54,12 @@ export const ICONS = [
     g: `<path ${S} d="M11 22H36V40H11ZM36 28H47L53 34V40H36"/>` + wheel(21, 43) + wheel(44, 43),
   },
   { id: 'jeep', name: 'Veículo leve', cat: 3, g: `<path ${S} d="M11 38L15 27H27L31 21H40L44 27H53L53 38Z"/>` + wheel(22, 41) + wheel(43, 41) },
-  { id: 'heli', name: 'Helicóptero', cat: 3, g: `<path ${S} d="M11 21H53M32 21V28M42 37H55"/><ellipse cx="31" cy="37" rx="11" ry="7" ${S}/>` },
   // Marcações
   { id: 'rally', name: 'Ponto de encontro', cat: 4, g: `<path ${S} d="M21 48V16"/><path d="M21 17L46 24L21 32Z" fill="#fff"/>` },
   {
     id: 'obj', name: 'Objetivo', cat: 4,
     g: `<circle cx="32" cy="32" r="15" ${S}/><circle cx="32" cy="32" r="6" ${S}/><circle cx="32" cy="32" r="1.5" fill="#fff"/>`,
   },
-  { id: 'lz', name: 'Zona de pouso (LZ)', cat: 4, g: `<circle cx="32" cy="32" r="16" ${S}/>` + txt('H', 22) },
   { id: 'cp', name: 'Ponto de controle (CP)', cat: 4, g: txt('CP', 20) },
   { id: 'danger', name: 'Perigo / Mina / IED', cat: 4, g: `<path ${S} d="M32 15L51 48H13Z"/>` + txt('!', 17, 6) },
 ];

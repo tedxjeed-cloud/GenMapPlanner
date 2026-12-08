@@ -136,7 +136,9 @@ function setColor(c) {
     renderInspector(true);
   }
 }
-$('#optSize').oninput = (e) => { S.opts.size = +e.target.value; store.set('usize', S.opts.size); };
+const setUSize = (v) => { v = Math.min(5, Math.max(0.05, +v || 0.35)); S.opts.size = v; store.set('usize', v); $('#optSize').value = v; $('#optSizeNum').value = +v.toFixed(2); };
+$('#optSize').oninput = (e) => setUSize(e.target.value);
+$('#optSizeNum').onchange = (e) => setUSize(e.target.value);
 $('#optWidth').oninput = (e) => { S.opts.width = +e.target.value; };
 $('#optDash').onchange = (e) => { S.opts.dash = e.target.checked; };
 
@@ -167,7 +169,7 @@ function renderInspector(force) {
       <label class="field">Nome / função (rótulo)<input data-f="label" value="${esc(o.label)}" placeholder="Ex.: Alpha-1"></label>
       <label class="field">Jogador responsável<input data-f="owner" list="plist" value="${esc(o.owner)}" placeholder="Nome do jogador"></label>
       <datalist id="plist">${players.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div class="row"><label>Tamanho<input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"></label></div>
+      <div class="row"><label>Tamanho<span class="inline"><input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"><input type="number" data-f="size" min="0.05" max="5" step="0.05" value="${+(o.size || 1).toFixed(2)}" style="width:72px"></span></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
     } else if (o.k === 'text') {
@@ -186,8 +188,9 @@ function renderInspector(force) {
 
   $$('[data-f]', el).forEach((inp) => {
     const f = inp.dataset.f, id = objs[0].id;
-    const val = () => (inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? +inp.value : inp.value);
-    inp.addEventListener('input', () => editField(id, { [f]: val() }, inp.type === 'checkbox'));
+    const val = () => (inp.type === 'checkbox' ? inp.checked : inp.type === 'range' || inp.type === 'number' ? +inp.value : inp.value);
+    const sync = () => $$(`[data-f=${f}]`, el).forEach((x) => { if (x !== inp) x.value = inp.value; });
+    inp.addEventListener('input', () => { sync(); editField(id, { [f]: val() }, inp.type === 'checkbox'); });
     inp.addEventListener('change', () => editField(id, { [f]: val() }, true));
   });
   const rot = $('#rotOn', el);
@@ -413,7 +416,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
 // ---------- início ----------
 (async function init() {
   initCanvas($('#cv'));
-  $('#optSize').value = S.opts.size; buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
+  setUSize(S.opts.size); buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
   $('#btnGrid').style.borderColor = S.grid ? 'var(--acc)' : '';
   const saved = loadAutosave();
   await setMap(saved && saved.map ? saved.map : { id: BUNDLED[0].id, name: BUNDLED[0].name });
