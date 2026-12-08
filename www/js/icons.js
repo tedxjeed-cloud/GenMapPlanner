@@ -35,15 +35,7 @@ export const ICONS = [
     g: `<circle cx="32" cy="32" r="10" ${S}/><path ${S} d="M32 14V24M32 40V50M14 32H24M40 32H50"/><circle cx="32" cy="32" r="2" fill="#fff"/>`,
   },
   { id: 'recon', name: 'Reconhecimento (Recon)', cat: 1, g: `<path ${SW(4.4)} d="M8 48L56 16"/>` },
-  {
-    id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
-    g: `<g stroke="#0d1117" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">`
-      + `<path d="M21 31C12 31 11 41 17 47" fill="none" stroke-width="5.4"/><path d="M21 31C12 31 11 41 17 47" fill="none" stroke="#fff" stroke-width="2.4"/>`
-      + `<rect x="24" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/><rect x="35.6" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/>`
-      + `<rect x="20" y="22" width="24" height="27" rx="5" fill="#fff"/></g>`
-      + `<circle cx="26" cy="29" r="2.3" fill="#0d1117"/><circle cx="32" cy="29" r="2.3" fill="#0d1117"/><circle cx="38" cy="29" r="2.3" fill="#0d1117"/>`
-      + `<rect x="23.5" y="38" width="17" height="3.2" rx="1" fill="#0d1117"/><rect x="23.5" y="43" width="17" height="2.4" rx="1" fill="#0d1117"/>`,
-  },
+  { id: 'radio', name: 'Operador de rádio (RTO)', cat: 1, g: `<path d="M40 15L23 35H33L25 50L45 27H34Z" fill="#fff"/>` },
   { id: 'medic', name: 'Médico', cat: 1, g: `<path ${SW(6.5)} d="M32 17V47M17 32H47"/>` },
   { id: 'eng', name: 'Engenheiro (EN)', cat: 1, g: txt('EN', 20) },
   // Apoio
@@ -65,6 +57,12 @@ export const ICONS = [
   { id: 'cp', name: 'Ponto de controle (CP)', cat: 4, g: txt('CP', 20) },
   { id: 'danger', name: 'Perigo / Mina / IED', cat: 4, g: `<path ${S} d="M32 15L51 48H13Z"/>` + txt('!', 17, 6) },
   { id: 'binoc', name: 'Reconhecimento (Recon)', cat: 5, g: `<path fill="#000" fill-rule="evenodd" d="M13 20Q13 15 18 15L22 15Q27 15 27 20L27 23L37 23L37 20Q37 15 42 15L46 15Q51 15 51 20L51 25Q56 28 56 36C56 43 51 48 44.500 48C39 48 36 45 35 41L29 41C28 45 25 48 19.500 48C13 48 8 43 8 36Q8 28 13 25ZM27 36A7.500 7.500 0 1 0 12 36A7.500 7.500 0 1 0 27 36ZM52 36A7.500 7.500 0 1 0 37 36A7.500 7.500 0 1 0 52 36Z"/>` },
+  { id: 'radio2', name: 'Operador de rádio (RTO)', cat: 5, g: `<g stroke="#0d1117" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">`
+      + `<path d="M21 31C12 31 11 41 17 47" fill="none" stroke-width="5.4"/><path d="M21 31C12 31 11 41 17 47" fill="none" stroke="#fff" stroke-width="2.4"/>`
+      + `<rect x="24" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/><rect x="35.6" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/>`
+      + `<rect x="20" y="22" width="24" height="27" rx="5" fill="#fff"/></g>`
+      + `<circle cx="26" cy="29" r="2.3" fill="#0d1117"/><circle cx="32" cy="29" r="2.3" fill="#0d1117"/><circle cx="38" cy="29" r="2.3" fill="#0d1117"/>`
+      + `<rect x="23.5" y="38" width="17" height="3.2" rx="1" fill="#0d1117"/><rect x="23.5" y="43" width="17" height="2.4" rx="1" fill="#0d1117"/>` },
 ];
 
 export const ICON_BY_ID = Object.fromEntries(ICONS.map((i) => [i.id, i]));
