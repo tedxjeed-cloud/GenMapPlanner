@@ -36,11 +36,20 @@ export const ICONS = [
   },
   {
     id: 'recon', name: 'Reconhecimento (Recon)', cat: 1,
-    g: `<path ${SW(4.4)} d="M8 48L56 16"/><g fill="#0d1117" fill-opacity=".92" ${SW(3.2).replace('fill="none" ','')}><rect x="14" y="27" width="14" height="15" rx="5"/><rect x="36" y="27" width="14" height="15" rx="5"/><path d="M28 33H36M18 27V23H24V27M40 27V23H46V27"/></g>`,
+    g: `<path d="M9 49L55 15" stroke="#0d1117" stroke-width="8" stroke-linecap="round"/><path d="M9 49L55 15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
+      + `<g fill="#0d1117" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"><path d="M22 23C22 17 27 16 30 19L29 23ZM42 23C42 17 37 16 34 19L35 23Z"/>`
+      + `<path d="M8 38C8 29 14 23 22 23L27 23C29 23 30 25 32 27C34 25 35 23 37 23L42 23C50 23 56 29 56 38C56 44 52 48 46 48C40 48 36 45 32 42C28 45 24 48 18 48C12 48 8 44 8 38Z"/></g>`
+      + `<circle cx="19" cy="37" r="7.6" fill="#fff"/><circle cx="45" cy="37" r="7.6" fill="#fff"/><circle cx="32" cy="34" r="2.6" fill="#fff"/>`
+      + `<path d="M23.2 33.5Q25 37.5 22.4 41M49.2 33.5Q51 37.5 48.4 41" fill="none" stroke="#0d1117" stroke-width="1.7" stroke-linecap="round"/>`,
   },
   {
     id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
-    g: `<rect x="17" y="26" width="26" height="21" rx="3" ${SW(3.2)}/><path ${SW(3)} d="M38 26L45 11"/><circle cx="25" cy="33" r="2.8" fill="#fff"/><circle cx="35" cy="33" r="2.8" fill="#fff"/><path ${SW(2.4)} d="M22 40H38M22 44H38"/>`,
+    g: `<g stroke="#0d1117" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">`
+      + `<path d="M21 31C12 31 11 41 17 47" fill="none" stroke-width="5.4"/><path d="M21 31C12 31 11 41 17 47" fill="none" stroke="#fff" stroke-width="2.4"/>`
+      + `<rect x="24" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/><rect x="35.6" y="14" width="4.4" height="10" rx="1.2" fill="#fff"/>`
+      + `<rect x="20" y="22" width="24" height="27" rx="5" fill="#fff"/></g>`
+      + `<circle cx="26" cy="29" r="2.3" fill="#0d1117"/><circle cx="32" cy="29" r="2.3" fill="#0d1117"/><circle cx="38" cy="29" r="2.3" fill="#0d1117"/>`
+      + `<rect x="23.5" y="38" width="17" height="3.2" rx="1" fill="#0d1117"/><rect x="23.5" y="43" width="17" height="2.4" rx="1" fill="#0d1117"/>`,
   },
   { id: 'medic', name: 'Médico', cat: 1, g: `<path ${SW(6.5)} d="M32 17V47M17 32H47"/>` },
   { id: 'eng', name: 'Engenheiro (EN)', cat: 1, g: txt('EN', 20) },
