@@ -58,4 +58,4 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 
 ## Ajustes pós-1.1
 - Nome: General's Map Planner. Removidas as variantes "ESRGAN 8x".
-- Grade: Khokhlovka A–J × 1–7; Valley View A–G × 1–7 (como no jogo); qualquer outro mapa carregado usa A–G × 1–7 dividindo a imagem.
+- Grade: Khokhlovka A–J × 1–7; Valley View A–G × 1–7 (como no jogo); qualquer outro mapa carregado usa A–J × 1–7 dividindo a imagem.

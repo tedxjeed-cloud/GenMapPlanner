@@ -132,9 +132,9 @@ function label(text, x, y, size, color = '#fff', align = 'left') {
 
 let gridCfg = null;
 export function setGrid(g) { gridCfg = g || null; }
-// Padrão geral: A–G × 1–7 dividindo o mapa; mapas conhecidos trazem a própria configuração.
+// Padrão geral: A–J × 1–7 dividindo o mapa; mapas conhecidos trazem a própria configuração.
 function gridDef() {
-  const g = gridCfg || {}, cols = g.cols || 7, rows = g.rows || 7;
+  const g = gridCfg || {}, cols = g.cols || 10, rows = g.rows || 7;
   return { cols, rows, cw: g.cw || mapW / cols, ch: g.ch || mapH / rows, x0: g.x0 || 0, y0: g.y0 || 0 };
 }
 

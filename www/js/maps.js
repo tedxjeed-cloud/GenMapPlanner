@@ -1,6 +1,6 @@
 // Mapas embutidos, importação de mapas próprios e upscale (Lanczos/bicúbico do navegador + nitidez).
 // lw/lh = tamanho lógico do mapa original: as versões "Upscale" usam as mesmas coordenadas (posições e grade não mudam).
-// grid = padrão de quadrantes do jogo. Sem "grid", vale o padrão geral: colunas A–G × linhas 1–7 dividindo o mapa.
+// grid = padrão de quadrantes do jogo. Sem "grid", vale o padrão geral: colunas A–J × linhas 1–7 dividindo o mapa.
 const KHO = { cols: 10, rows: 7 };                                           // A–J × 1–7 (confere com o jogo)
 const VV = { cols: 7, rows: 7, cw: 139.55, ch: 139.55, x0: 0, y0: -3 };      // A–G × 1–7, célula fixa (a última coluna/linha fica cortada, como no jogo)
 export const BUNDLED = [
