@@ -1,0 +1,12 @@
+{
+  "appId": "com.mapgen.planner",
+  "appName": "MapGen Planner",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}

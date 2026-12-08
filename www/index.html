@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#161b14">
+<title>MapGen Planner</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">◈ <span>MapGen Planner</span></div>
+    <button id="btnMap" title="Mapa e resolução">🗺 <span id="mapName">Mapa</span></button>
+    <span class="sp"></span>
+    <button id="btnUndo" title="Desfazer (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Refazer (Ctrl+Y)">↷</button>
+    <button id="btnGrid" title="Grade de coordenadas">▦</button>
+    <button id="btnShare" title="Salvar / carregar / compartilhar plano">💾<span class="hide-m"> Plano</span></button>
+    <button id="btnNet" class="chip off" title="Sala / conexão">● <span id="netTxt">Offline</span></button>
+  </header>
+
+  <div id="main">
+    <nav id="tools">
+      <button data-tool="select" title="Selecionar / mover (V)">↖</button>
+      <button data-tool="pan" title="Arrastar mapa (H)">✋</button>
+      <button data-tool="unit" title="Colocar unidade (U)">📍</button>
+      <button data-tool="draw" title="Mão livre (P)">✏️</button>
+      <button data-tool="line" title="Linha (L)">╱</button>
+      <button data-tool="arrow" title="Seta de movimento (A)">➜</button>
+      <button data-tool="circle" title="Área circular (O)">◯</button>
+      <button data-tool="text" title="Texto (T)">T</button>
+      <button data-tool="erase" title="Borracha (E)">🧽</button>
+      <button data-tool="ping" title="Chamar atenção no mapa (G)">📣</button>
+    </nav>
+
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div id="zoomCtl">
+        <button id="zIn">+</button><button id="zOut">−</button><button id="zFit" title="Ajustar à tela">⛶</button>
+      </div>
+      <div id="roBadge" hidden>👁 Somente leitura</div>
+      <div id="busy" hidden><div class="spin"></div><span id="busyTxt">Processando mapa…</span></div>
+    </div>
+
+    <aside id="panel">
+      <div class="tabs">
+        <button data-tab="icons" class="on">Ícones</button>
+        <button data-tab="obj">Objeto</button>
+        <button data-tab="list">Posições</button>
+        <button data-tab="room">Sala</button>
+      </div>
+      <div class="tabbody">
+        <section id="tab-icons">
+          <div class="row colors" id="colorRow"></div>
+          <div class="row"><label>Tamanho <input type="range" id="optSize" min="0.6" max="2" step="0.1" value="1"></label></div>
+          <div class="row">
+            <label>Linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label>
+            <label class="chk"><input type="checkbox" id="optDash"> tracejado</label>
+          </div>
+          <div id="palette"></div>
+        </section>
+        <section id="tab-obj" hidden><div id="inspector"></div></section>
+        <section id="tab-list" hidden>
+          <div class="row"><label class="chk"><input type="checkbox" id="onlyMine"> só as minhas posições</label></div>
+          <div id="unitList"></div>
+        </section>
+        <section id="tab-room" hidden><div id="roomInfo"></div></section>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Mapa -->
+<dialog id="dMap">
+  <h3>Mapa e resolução</h3>
+  <div id="mapList"></div>
+  <button id="btnOpenMap" class="wide">📂 Abrir imagem de mapa do dispositivo…</button>
+  <hr>
+  <div class="row">
+    <label>Resolução (upscale)
+      <select id="selRes">
+        <option value="1">1× — original</option>
+        <option value="2">2×</option>
+        <option value="3">3×</option>
+        <option value="4">4× — máxima</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="optSharp"> nitidez</label>
+  </div>
+  <p class="hint" id="resInfo"></p>
+  <p class="hint">As marcações usam coordenadas do mapa original: mudar a resolução nunca desloca as posições. Só o host escolhe o mapa quando há sala ativa.</p>
+  <div class="actions"><button class="close">Fechar</button></div>
+</dialog>
+
+<!-- Rede -->
+<dialog id="dNet">
+  <h3>Sala / conexão</h3>
+  <div id="netForm">
+    <label>Seu nome (aparece nas posições) <input id="inName" maxlength="24" placeholder="Ex.: Silva"></label>
+    <label>Servidor <input id="inUrl" placeholder="192.168.0.10:8765  ou  wss://meuservidor.com" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Código da sala <span class="inline"><input id="inRoom" maxlength="32" placeholder="ABC12" autocapitalize="characters"><button id="btnGenRoom" type="button">🎲</button></span></label>
+    <label>Senha (opcional) <input id="inPass" type="password" maxlength="64"></label>
+    <p class="hint">Quem cria a sala primeiro vira <b>host</b> e sobe o plano atual. Os demais entram com o mesmo servidor + código e recebem o plano.</p>
+    <div id="hostBox" hidden>
+      <hr>
+      <button id="btnHostPc" class="wide">🖥 Hospedar sala neste PC</button>
+      <p class="hint" id="hostInfo"></p>
+    </div>
+  </div>
+  <div class="actions"><button class="close">Fechar</button><button id="btnConnect" class="primary">Conectar</button></div>
+</dialog>
+
+<!-- Compartilhar -->
+<dialog id="dShare">
+  <h3>Plano: salvar, carregar e compartilhar</h3>
+  <p class="hint">Sem conexão? Envie o <b>código</b> (cole no Discord/WhatsApp) ou o <b>arquivo .mgplan</b>.</p>
+  <label>Código do plano atual <textarea id="codeOut" rows="3" readonly></textarea></label>
+  <div class="row"><button id="btnCopy">📋 Copiar código</button><button id="btnShareCode">📤 Enviar…</button><button id="btnSaveFile">💾 Salvar arquivo</button></div>
+  <hr>
+  <label>Carregar a partir de um código <textarea id="codeIn" rows="3" placeholder="Cole aqui o código MGP1:…"></textarea></label>
+  <div class="row"><button id="btnLoadCode">Carregar código</button><button id="btnLoadFile">📂 Abrir arquivo…</button></div>
+  <div class="row"><button id="btnClear" class="danger">🗑 Limpar tudo</button></div>
+  <div class="actions"><button class="close">Fechar</button></div>
+</dialog>
+
+<!-- Texto -->
+<dialog id="dText">
+  <h3 id="dTextTitle">Texto</h3>
+  <textarea id="dTextIn" rows="2"></textarea>
+  <div class="actions"><button class="close">Cancelar</button><button id="dTextOk" class="primary">OK</button></div>
+</dialog>
+
+<script type="module" src="js/ui.js"></script>
+</body>
+</html>

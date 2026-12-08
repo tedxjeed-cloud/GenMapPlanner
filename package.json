@@ -1,0 +1,21 @@
+{
+  "name": "mapgen-planner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Planejador de estratégia tática sobre mapas de jogos, com sincronização em tempo real (Android/Windows/Web)",
+  "scripts": {
+    "start": "node server/cli.js",
+    "android:sync": "npx cap sync android",
+    "android:build": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "latest",
+    "@capacitor/cli": "latest",
+    "@capacitor/core": "latest",
+    "@capacitor/filesystem": "latest",
+    "@capacitor/share": "latest"
+  }
+}

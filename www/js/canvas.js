@@ -1,0 +1,468 @@
+// Canvas do mapa: render, zoom/pan, ferramentas de desenho e interação por toque/mouse.
+import { S, commit, live, pushUndo, uid, canEdit, clone, on, emit } from './state.js';
+import { iconImage, HOSTILE } from './icons.js';
+
+let cv, ctx, dpr = 1, W = 0, H = 0;
+let mapSrc = null, mapW = 1, mapH = 1;
+const view = { s: 1, tx: 0, ty: 0 };
+let dirty = true, animUntil = 0;
+const pings = [];
+const cursors = new Map();
+let preview = null; // desenho em andamento
+let spaceDown = false;
+export const hooks = { askText: async () => null, toast: () => {}, onPing: () => {}, onCursor: () => {}, onSelect: () => {}, onViewChange: () => {} };
+
+export const getView = () => view;
+export const redraw = () => { dirty = true; };
+const fitScale = () => Math.min(W / mapW, H / mapH) * 0.98;
+
+export function initCanvas(el) {
+  cv = el; ctx = cv.getContext('2d');
+  const ro = new ResizeObserver(resize); ro.observe(cv.parentElement);
+  resize();
+  bindInput();
+  on('objects', redraw);
+  const loop = () => { if (dirty || performance.now() < animUntil) draw(); requestAnimationFrame(loop); };
+  loop();
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) spaceDown = true; });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; });
+}
+
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  const first = W === 0;
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  if (first && mapSrc) fitView();
+  redraw();
+}
+
+export function setMapBitmap(source, w, h, keepView) {
+  mapSrc = source; mapW = w; mapH = h;
+  if (!keepView) fitView();
+  redraw();
+}
+export function fitView() {
+  view.s = fitScale();
+  view.tx = (W - mapW * view.s) / 2; view.ty = (H - mapH * view.s) / 2;
+  redraw(); hooks.onViewChange();
+}
+export function zoomAt(f, cx = W / 2, cy = H / 2) {
+  const ns = Math.max(fitScale() * 0.5, Math.min(view.s * f, 14));
+  const k = ns / view.s;
+  view.tx = cx - (cx - view.tx) * k; view.ty = cy - (cy - view.ty) * k; view.s = ns;
+  redraw(); hooks.onViewChange();
+}
+export function centerOn(x, y, minScale) {
+  if (minScale && view.s < minScale) view.s = minScale;
+  view.tx = W / 2 - x * view.s; view.ty = H / 2 - y * view.s; redraw(); hooks.onViewChange();
+}
+export const toScreen = (x, y) => [x * view.s + view.tx, y * view.s + view.ty];
+export const toMap = (sx, sy) => [(sx - view.tx) / view.s, (sy - view.ty) / view.s];
+
+export function addPing(x, y, color, name) {
+  pings.push({ x, y, color: color || '#ffd54a', name, t: performance.now() });
+  animUntil = performance.now() + 3200; redraw();
+}
+export function setCursor(id, x, y, name, gone) {
+  if (gone) cursors.delete(id); else cursors.set(id, { x, y, name, t: performance.now() });
+  redraw();
+}
+
+// ---------- render ----------
+const unitPx = (o) => {
+  const k = Math.max(0.8, Math.min(1.6, Math.pow(view.s / fitScale(), 0.25)));
+  return 46 * (o.size || 1) * k;
+};
+
+function draw() {
+  dirty = false;
+  const now = performance.now();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0e0a'; ctx.fillRect(0, 0, W, H);
+  if (mapSrc) {
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.tx, dpr * view.ty);
+    ctx.drawImage(mapSrc, 0, 0, mapW, mapH);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (S.grid && mapSrc) drawGrid();
+  const objs = [...S.objects.values()].sort((a, b) => a.rev - b.rev);
+  for (const o of objs) if (o.k === 'area') drawArea(o);
+  for (const o of objs) if (o.k === 'line') drawLine(o);
+  for (const o of objs) if (o.k === 'text') drawText(o);
+  for (const o of objs) if (o.k === 'unit') drawUnit(o);
+  if (preview) drawPreview(preview);
+  // cursores remotos
+  for (const [id, c] of cursors) {
+    if (now - c.t > 6000) { cursors.delete(id); continue; }
+    const [x, y] = toScreen(c.x, c.y);
+    ctx.fillStyle = '#ffd54a'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 4, y + 16); ctx.lineTo(x + 9, y + 11); ctx.closePath(); ctx.fill(); ctx.stroke();
+    label(c.name || '', x + 12, y + 20, 11, '#ffd54a');
+    animUntil = Math.max(animUntil, now + 200);
+  }
+  // pings
+  for (let i = pings.length - 1; i >= 0; i--) {
+    const p = pings[i], t = (now - p.t) / 3000;
+    if (t > 1) { pings.splice(i, 1); continue; }
+    const [x, y] = toScreen(p.x, p.y);
+    for (let k = 0; k < 3; k++) {
+      const tt = (t * 3 - k * 0.5); if (tt < 0 || tt > 1.2) continue;
+      ctx.strokeStyle = p.color; ctx.globalAlpha = Math.max(0, 1 - tt); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, 8 + tt * 46, 0, 7); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill();
+    if (p.name) label(p.name, x + 10, y - 10, 12, p.color);
+  }
+  hooks.onFrame && hooks.onFrame();
+}
+
+function label(text, x, y, size, color = '#fff', align = 'left') {
+  ctx.font = `700 ${size}px system-ui,Arial,sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function drawGrid() {
+  const cols = 10, cw = mapW / cols, rows = Math.max(1, Math.round(mapH / cw)), ch = mapH / rows;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 0; i <= cols; i++) { const [x, y0] = toScreen(i * cw, 0), [, y1] = toScreen(0, mapH); ctx.moveTo(x, y0); ctx.lineTo(x, y1); }
+  for (let j = 0; j <= rows; j++) { const [x0, y] = toScreen(0, j * ch), [x1] = toScreen(mapW, 0); ctx.moveTo(x0, y); ctx.lineTo(x1, y); }
+  ctx.stroke();
+  const fs = Math.max(10, Math.min(18, cw * view.s * 0.16));
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const [x, y] = toScreen(i * cw, j * ch);
+    label(String.fromCharCode(65 + i) + (j + 1), x + 4, y + fs + 2, fs, 'rgba(255,255,255,.85)');
+  }
+  ctx.restore();
+}
+
+function drawUnit(o) {
+  const [x, y] = toScreen(o.x, o.y), sz = unitPx(o);
+  const sel = S.sel.has(o.id);
+  if (S.me.name && o.owner && o.owner === S.me.name) {
+    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd54a'; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(x, y, sz * 0.72, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+  }
+  if (o.rot !== null && o.rot !== undefined) {
+    const a = (o.rot * Math.PI) / 180;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.fillStyle = o.color; ctx.strokeStyle = '#0d1117'; ctx.lineWidth = 2;
+    const r = sz * 0.62;
+    ctx.beginPath(); ctx.moveTo(0, -r - sz * 0.32); ctx.lineTo(sz * 0.2, -r + 2); ctx.lineTo(-sz * 0.2, -r + 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  const img = iconImage(o.icon, o.color, redraw);
+  if (img) ctx.drawImage(img, x - sz / 2, y - sz / 2, sz, sz);
+  else { ctx.fillStyle = o.color; ctx.fillRect(x - sz / 2, y - sz / 3, sz, sz * 0.66); }
+  if (sel) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.strokeRect(x - sz * 0.6, y - sz * 0.6, sz * 1.2, sz * 1.2); ctx.setLineDash([]);
+  }
+  let ty = y + sz * 0.5 + 12;
+  if (o.label) { label(o.label, x, ty, 12, '#fff', 'center'); ty += 13; }
+  if (o.owner) label(o.owner, x, ty, 11, '#ffd54a', 'center');
+}
+
+function pathLine(o) {
+  ctx.beginPath();
+  o.pts.forEach((p, i) => { const [x, y] = toScreen(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+}
+function drawLine(o, ghost) {
+  if (o.pts.length < 2) return;
+  const w = o.w || 4, sel = S.sel.has(o.id);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (ghost) ctx.globalAlpha = 0.8;
+  ctx.setLineDash(o.dash ? [w * 2.4, w * 1.8] : []);
+  pathLine(o); ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = w + 3; ctx.stroke();
+  pathLine(o); ctx.strokeStyle = o.color; ctx.lineWidth = w; ctx.stroke();
+  ctx.setLineDash([]);
+  if (o.arrow) {
+    const n = o.pts.length;
+    let [x1, y1] = toScreen(...o.pts[n - 1]); let x0, y0, i = n - 2;
+    do { [x0, y0] = toScreen(...o.pts[i]); i--; } while (i >= 0 && Math.hypot(x1 - x0, y1 - y0) < 8);
+    const a = Math.atan2(y1 - y0, x1 - x0), L = 10 + w * 2.2;
+    ctx.beginPath(); ctx.moveTo(x1 + Math.cos(a) * w, y1 + Math.sin(a) * w);
+    ctx.lineTo(x1 - Math.cos(a - 0.45) * L, y1 - Math.sin(a - 0.45) * L);
+    ctx.lineTo(x1 - Math.cos(a + 0.45) * L, y1 - Math.sin(a + 0.45) * L); ctx.closePath();
+    ctx.fillStyle = o.color; ctx.strokeStyle = 'rgba(0,0,0,.7)'; ctx.lineWidth = 2; ctx.stroke(); ctx.fill();
+  }
+  if (sel) {
+    pathLine(o); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+    for (const p of [o.pts[0], o.pts[o.pts.length - 1]]) {
+      const [x, y] = toScreen(...p); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawArea(o, ghost) {
+  const [x, y] = toScreen(o.x, o.y), r = o.r * view.s, sel = S.sel.has(o.id);
+  ctx.save();
+  ctx.globalAlpha = ghost ? 0.7 : 1;
+  ctx.fillStyle = o.color + '33'; ctx.strokeStyle = o.color; ctx.lineWidth = 2.5;
+  if (o.dash) ctx.setLineDash([9, 6]);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+  if (sel) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + r, y, 7, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (o.label) label(o.label, x, y + 4, 13, '#fff', 'center');
+  ctx.restore();
+}
+function textFont(o) { return `800 ${Math.round((o.size || 16))}px system-ui,Arial,sans-serif`; }
+function textBox(o) {
+  ctx.font = textFont(o);
+  const lines = String(o.text).split('\n'), w = Math.max(...lines.map((l) => ctx.measureText(l).width)), lh = (o.size || 16) * 1.2;
+  const [x, y] = toScreen(o.x, o.y);
+  return { x: x - w / 2, y: y - lh / 2, w, h: lh * lines.length, lines, lh };
+}
+function drawText(o) {
+  const b = textBox(o);
+  ctx.font = textFont(o); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  b.lines.forEach((l, i) => {
+    const y = b.y + b.lh * (i + 0.5), x = b.x + b.w / 2;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(l, x, y);
+    ctx.fillStyle = o.color; ctx.fillText(l, x, y);
+  });
+  if (S.sel.has(o.id)) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x - 4, b.y - 3, b.w + 8, b.h + 6); ctx.setLineDash([]); }
+}
+function drawPreview(p) {
+  if (p.k === 'line') drawLine(p.o, true);
+  else if (p.k === 'area') drawArea(p.o, true);
+  else if (p.k === 'unit') {
+    drawUnit(p.o);
+  }
+}
+
+// ---------- hit test ----------
+function distSeg(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function hitObj(o, sx, sy, tol) {
+  if (o.k === 'unit') { const [x, y] = toScreen(o.x, o.y), h = unitPx(o) / 2 + 3; return Math.abs(sx - x) <= h && Math.abs(sy - y) <= h; }
+  if (o.k === 'text') { const b = textBox(o); return sx >= b.x - 6 && sx <= b.x + b.w + 6 && sy >= b.y - 5 && sy <= b.y + b.h + 5; }
+  if (o.k === 'line') {
+    const t = tol + (o.w || 4) / 2;
+    for (let i = 1; i < o.pts.length; i++) {
+      const [ax, ay] = toScreen(...o.pts[i - 1]), [bx, by] = toScreen(...o.pts[i]);
+      if (distSeg(sx, sy, ax, ay, bx, by) <= t) return true;
+    }
+    return false;
+  }
+  if (o.k === 'area') { const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = o.r * view.s; return Math.abs(d - r) <= tol || (r < 30 && d <= r); }
+  return false;
+}
+export function hitTest(sx, sy, tol = 9) {
+  const pr = { unit: 0, text: 1, line: 2, area: 3 };
+  const list = [...S.objects.values()].sort((a, b) => pr[a.k] - pr[b.k] || b.rev - a.rev);
+  return list.find((o) => hitObj(o, sx, sy, tol)) || null;
+}
+
+// ---------- entrada ----------
+const ptrs = new Map();
+let act = null, pinch = null;
+
+function bindInput() {
+  cv.style.touchAction = 'none';
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = pos(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), p.x, p.y);
+  }, { passive: false });
+  cv.addEventListener('pointerdown', down);
+  cv.addEventListener('pointermove', move);
+  cv.addEventListener('pointerup', up);
+  cv.addEventListener('pointercancel', up);
+  cv.addEventListener('dblclick', (e) => {
+    const o = hitTest(...Object.values(pos(e)));
+    if (o) { S.sel = new Set([o.id]); redraw(); hooks.onSelect(true); }
+  });
+}
+const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+
+function down(e) {
+  cv.setPointerCapture(e.pointerId);
+  const p = pos(e); ptrs.set(e.pointerId, p);
+  if (ptrs.size === 2) { act = null; preview = null; const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, s: view.s, tx: view.tx, ty: view.ty }; redraw(); return; }
+  if (ptrs.size > 2) return;
+  const forcePan = e.button === 1 || e.button === 2 || spaceDown;
+  act = begin(e, p, forcePan);
+}
+function move(e) {
+  const p = pos(e);
+  if (e.pointerType === 'mouse') hooks.onCursor(...toMap(p.x, p.y));
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, p);
+  if (pinch && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const ns = Math.max(fitScale() * 0.5, Math.min(pinch.s * d / pinch.d, 14));
+    const mx = (pinch.cx - pinch.tx) / pinch.s, my = (pinch.cy - pinch.ty) / pinch.s;
+    view.s = ns; view.tx = cx - mx * ns; view.ty = cy - my * ns; redraw(); hooks.onViewChange(); return;
+  }
+  if (act && act.move) act.move(p, e);
+}
+function up(e) {
+  const p = pos(e);
+  ptrs.delete(e.pointerId);
+  if (pinch) { if (ptrs.size < 2) pinch = null; act = null; return; }
+  if (act && act.up) act.up(p, e);
+  act = null; redraw();
+}
+
+function panAction(p) {
+  const s0 = { x: p.x, y: p.y, tx: view.tx, ty: view.ty };
+  return { move(q) { view.tx = s0.tx + q.x - s0.x; view.ty = s0.ty + q.y - s0.y; redraw(); hooks.onViewChange(); }, up() {} };
+}
+const base = (extra) => ({ id: uid(), color: S.color, ...extra });
+
+function begin(e, p, forcePan) {
+  const tool = S.tool;
+  if (forcePan || tool === 'pan') return panAction(p);
+  if (tool === 'ping') { act = null; const [x, y] = toMap(p.x, p.y); addPing(x, y, S.color, S.me.name); hooks.onPing(x, y); return null; }
+  if (tool === 'select') return selectAction(e, p);
+  if (!canEdit()) { hooks.toast('A sala está em modo somente leitura (apenas o host edita)'); return panAction(p); }
+  switch (tool) {
+    case 'unit': return unitAction(p);
+    case 'draw': return drawAction(p);
+    case 'line': return lineAction(p, false);
+    case 'arrow': return lineAction(p, true);
+    case 'circle': return circleAction(p);
+    case 'text': return textAction(p);
+    case 'erase': return eraseAction(p);
+  }
+  return panAction(p);
+}
+
+function selectAction(e, p) {
+  // alça de redimensionar círculo
+  const sel1 = S.sel.size === 1 ? S.objects.get([...S.sel][0]) : null;
+  if (sel1 && sel1.k === 'area' && canEdit()) {
+    const [x, y] = toScreen(sel1.x, sel1.y);
+    if (Math.hypot(p.x - (x + sel1.r * view.s), p.y - y) < 14) {
+      const before = clone(sel1);
+      return {
+        move(q) { const [mx, my] = toMap(q.x, q.y); const o = clone(S.objects.get(before.id)); o.r = Math.max(5, Math.hypot(mx - o.x, my - o.y)); live([{ a: 'set', o }]); },
+        up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
+      };
+    }
+  }
+  const hit = hitTest(p.x, p.y);
+  if (!hit) {
+    const wasSel = S.sel.size; const pa = panAction(p), s0 = p;
+    return { move: pa.move, up(q) { if (Math.hypot(q.x - s0.x, q.y - s0.y) < 5 && wasSel) { S.sel.clear(); redraw(); hooks.onSelect(false); } } };
+  }
+  if (e.shiftKey || e.ctrlKey) { S.sel.has(hit.id) ? S.sel.delete(hit.id) : S.sel.add(hit.id); }
+  else if (!S.sel.has(hit.id)) S.sel = new Set([hit.id]);
+  redraw(); hooks.onSelect(false);
+  if (!canEdit()) return null;
+  const ids = [...S.sel], before = ids.map((id) => clone(S.objects.get(id))), start = toMap(p.x, p.y);
+  let moved = false;
+  return {
+    move(q) {
+      const [mx, my] = toMap(q.x, q.y), dx = mx - start[0], dy = my - start[1];
+      if (!moved && Math.hypot(q.x - p.x, q.y - p.y) < 4) return;
+      moved = true;
+      live(before.map((b) => {
+        const o = clone(b);
+        if (o.k === 'line') o.pts = o.pts.map((pt) => [pt[0] + dx, pt[1] + dy]); else { o.x += dx; o.y += dy; }
+        return { a: 'set', o };
+      }));
+    },
+    up() {
+      if (!moved) return;
+      const after = ids.map((id) => clone(S.objects.get(id))).filter(Boolean);
+      pushUndo(after.map((o) => ({ a: 'set', o })), before.map((o) => ({ a: 'set', o })));
+    },
+  };
+}
+
+function unitAction(p) {
+  const start = p; let rot = null;
+  const [mx, my] = toMap(p.x, p.y);
+  return {
+    move(q) {
+      const dx = q.x - start.x, dy = q.y - start.y;
+      if (Math.hypot(dx, dy) > 16) {
+        rot = Math.round((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360;
+        preview = { k: 'unit', o: { id: 'p', k: 'unit', x: mx, y: my, icon: S.icon, color: S.color, size: S.opts.size, rot, label: '' } };
+      }
+      redraw();
+    },
+    up() {
+      preview = null;
+      const o = base({ k: 'unit', x: mx, y: my, icon: S.icon, size: S.opts.size, rot, label: '', owner: '', note: '' });
+      commit([{ a: 'set', o }]);
+      S.sel = new Set([o.id]); redraw(); hooks.onSelect(false, true);
+    },
+  };
+}
+
+function drawAction(p) {
+  const pts = [toMap(p.x, p.y)], mk = () => ({ id: 'p', k: 'line', pts: pts.slice(), color: S.color, w: S.opts.width, arrow: false, dash: S.opts.dash });
+  preview = { k: 'line', o: mk() };
+  return {
+    move(q) { const m = toMap(q.x, q.y), l = pts[pts.length - 1]; if (Math.hypot((m[0] - l[0]) * view.s, (m[1] - l[1]) * view.s) > 3) { pts.push(m); preview = { k: 'line', o: mk() }; redraw(); } },
+    up() {
+      preview = null; if (pts.length < 2) return;
+      commit([{ a: 'set', o: { ...mk(), id: uid(), pts: pts.map((x) => [+x[0].toFixed(1), +x[1].toFixed(1)]) } }]);
+    },
+  };
+}
+function lineAction(p, arrow) {
+  const a = toMap(p.x, p.y); let b = a;
+  const mk = () => ({ id: 'p', k: 'line', pts: [a, b], color: S.color, w: S.opts.width, arrow: arrow && S.opts.arrow !== 'never', dash: S.opts.dash });
+  return {
+    move(q) { b = toMap(q.x, q.y); preview = { k: 'line', o: mk() }; redraw(); },
+    up(q) {
+      preview = null;
+      if (Math.hypot(q.x - p.x, q.y - p.y) < 8) return;
+      commit([{ a: 'set', o: { ...mk(), id: uid(), pts: [a, b].map((x) => [+x[0].toFixed(1), +x[1].toFixed(1)]) } }]);
+    },
+  };
+}
+function circleAction(p) {
+  const c = toMap(p.x, p.y); let r = 0;
+  const mk = () => ({ id: 'p', k: 'area', x: c[0], y: c[1], r, color: S.color, dash: S.opts.dash, label: '' });
+  return {
+    move(q) { const m = toMap(q.x, q.y); r = Math.hypot(m[0] - c[0], m[1] - c[1]); preview = { k: 'area', o: mk() }; redraw(); },
+    up(q) {
+      preview = null; if (Math.hypot(q.x - p.x, q.y - p.y) < 8) return;
+      commit([{ a: 'set', o: { ...mk(), id: uid(), x: +c[0].toFixed(1), y: +c[1].toFixed(1), r: +r.toFixed(1) } }]);
+    },
+  };
+}
+function textAction(p) {
+  const [x, y] = toMap(p.x, p.y);
+  return {
+    up(q) {
+      if (Math.hypot(q.x - p.x, q.y - p.y) > 8) return;
+      hooks.askText('Texto no mapa', '').then((t) => {
+        if (!t) return;
+        const o = base({ k: 'text', x, y, text: t, size: S.opts.fontSize });
+        commit([{ a: 'set', o }]); S.sel = new Set([o.id]); redraw(); hooks.onSelect(false);
+      });
+    },
+  };
+}
+function eraseAction(p) {
+  const gone = new Map();
+  const hitAt = (q) => { const h = hitTest(q.x, q.y, 10); if (h && !gone.has(h.id)) { gone.set(h.id, clone(h)); live([{ a: 'del', id: h.id }]); } };
+  hitAt(p);
+  return {
+    move: hitAt,
+    up() {
+      if (!gone.size) return;
+      const inv = [...gone.values()].map((o) => ({ a: 'set', o }));
+      pushUndo([...gone.keys()].map((id) => ({ a: 'del', id })), inv);
+    },
+  };
+}
+
+export { emit };
