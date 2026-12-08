@@ -211,6 +211,7 @@ function drawUnit(o) {
   }
   let ty = y + sz * 0.5 + 11;
   const fs = Math.max(9, Math.min(13, sz * 0.3));
+  if (S.showLabels === false) return;
   if (o.label) { label(o.label, x, ty, fs, '#fff', 'center'); ty += fs + 1; }
   if (o.owner) label(o.owner, x, ty, fs - 1, '#ffd54a', 'center');
 }
@@ -449,8 +450,8 @@ function unitAction(p) {
     },
     up() {
       preview = null;
-      const o = base({ k: 'unit', x: mx, y: my, icon: S.icon, size: S.opts.size, rot, label: '', owner: '', note: '' });
-      commit([{ a: 'set', o }]);
+      const o = base({ k: 'unit', x: mx, y: my, icon: S.icon, size: S.opts.size, rot, label: S.nextLabel || '', owner: '', note: '' });
+      commit([{ a: 'set', o }]); hooks.onUnitPlaced && hooks.onUnitPlaced(o);
       S.sel = new Set([o.id]); redraw(); hooks.onSelect(false, true);
     },
   };

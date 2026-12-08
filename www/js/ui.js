@@ -95,6 +95,14 @@ $('#btnOpenMap').onclick = async () => {
 
 // ---------- ferramentas ----------
 const TOOL_KEYS = { c: 'call', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+$('#nextLabel').value = S.nextLabel = store.get('nextLabel', '');
+$('#nextLabel').oninput = (e) => { S.nextLabel = e.target.value; store.set('nextLabel', S.nextLabel); };
+hooks.onUnitPlaced = () => {
+  const m = S.nextLabel.match(/^(.*?)(\d+)$/);
+  if (m) { S.nextLabel = m[1] + (+m[2] + 1); $('#nextLabel').value = S.nextLabel; store.set('nextLabel', S.nextLabel); }
+};
+$('#showLabels').checked = S.showLabels = store.get('showLabels', true);
+$('#showLabels').onchange = (e) => { S.showLabels = e.target.checked; store.set('showLabels', S.showLabels); redraw(); };
 function updateCallUI() {
   $('#callArty').classList.toggle('on', S.tool === 'call' && S.callType === 'arty');
   $('#callAir').classList.toggle('on', S.tool === 'call' && S.callType === 'air');

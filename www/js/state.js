@@ -21,6 +21,8 @@ export const S = {
   opts: { arrow: true, dash: false, width: 4, size: 1, fontSize: 16 },
   grid: false,
   callType: 'arty',
+  nextLabel: '',
+  showLabels: true,
 };
 
 let lastRev = 0;
