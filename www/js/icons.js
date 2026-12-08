@@ -36,9 +36,7 @@ export const ICONS = [
   },
   {
     id: 'recon', name: 'Reconhecimento (Recon)', cat: 1,
-    g: `<defs><mask id="rm"><rect width="64" height="64" fill="#fff"/><circle cx="19" cy="36" r="6.4" fill="#000"/><circle cx="45" cy="36" r="6.4" fill="#000"/></mask></defs>`
-      + `<path mask="url(#rm)" d="M9 49L55 15" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`
-      + `<g fill="none" stroke="#fff" stroke-width="4.6"><circle cx="19" cy="36" r="8.7"/><circle cx="45" cy="36" r="8.7"/><path d="M27 35H37" stroke-width="5"/></g>`,
+    g: `<g fill="none" stroke="#000" stroke-width="5"><circle cx="19" cy="32" r="9.5"/><circle cx="45" cy="32" r="9.5"/><path d="M28 31H36" stroke-width="5.5"/></g>`,
   },
   {
     id: 'radio', name: 'Operador de rádio (RTO)', cat: 1,
