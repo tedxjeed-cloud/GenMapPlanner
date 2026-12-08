@@ -2,6 +2,8 @@
 // Shell desktop (Windows/Linux/macOS) do MapGen Planner.
 const { app, BrowserWindow, ipcMain, shell, Menu } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
 const { startRelay, lanAddresses } = require('./server/relay');
 
 let ui = null, hostRelay = null;
@@ -29,6 +31,36 @@ ipcMain.handle('host:start', async () => {
   }
   return { port: hostRelay.port, ips: lanAddresses() };
 });
+
+let tunnel = null;
+function cfPath() {
+  const exe = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
+  for (const p of [path.join(process.resourcesPath || '', 'bin', exe), path.join(__dirname, 'bin', exe)]) if (fs.existsSync(p)) return p;
+  return null;
+}
+function stopTunnel() { if (tunnel) { try { tunnel.kill(); } catch (e) {} tunnel = null; } }
+// Túnel Cloudflare: gera um endereço https público que leva ao servidor deste PC
+ipcMain.handle('tunnel:start', async () => {
+  if (!hostRelay) throw new Error('inicie o servidor primeiro');
+  const bin = cfPath();
+  if (!bin) throw new Error('cloudflared não encontrado (use o zip completo do Windows)');
+  stopTunnel();
+  return await new Promise((resolve, reject) => {
+    const child = spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + hostRelay.port], { windowsHide: true });
+    tunnel = child; let done = false, log = '';
+    const timer = setTimeout(() => { if (!done) { done = true; stopTunnel(); reject(new Error('tempo esgotado ao criar o túnel (sem internet?)')); } }, 45000);
+    const onData = (d) => {
+      log += d.toString(); if (log.length > 20000) log = log.slice(-10000);
+      const m = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i);
+      if (m && !done) { done = true; clearTimeout(timer); resolve({ url: m[0] }); }
+    };
+    child.stdout.on('data', onData); child.stderr.on('data', onData);
+    child.on('error', (e) => { if (!done) { done = true; clearTimeout(timer); reject(e); } });
+    child.on('exit', () => { if (tunnel === child) tunnel = null; if (!done) { done = true; clearTimeout(timer); reject(new Error('o túnel fechou: ' + log.split('\n').slice(-3).join(' ').slice(0, 200))); } });
+  });
+});
+ipcMain.handle('tunnel:stop', () => { stopTunnel(); return true; });
+app.on('before-quit', stopTunnel);
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => { app.quit(); });

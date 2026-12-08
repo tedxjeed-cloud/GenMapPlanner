@@ -516,8 +516,20 @@ $('#btnHostPc').onclick = async () => {
     $('#inUrl').value = '127.0.0.1:' + r.port;
     if (!$('#inRoom').value) $('#btnGenRoom').click();
     $('#hostInfo').innerHTML = 'Servidor ativo. Passe aos jogadores um destes endereços (mesma rede/VPN) e o código da sala:<br><b>' + (r.ips.length ? r.ips.map((ip) => ip + ':' + r.port).join('<br>') : 'nenhum IP de rede encontrado') + '</b><br>Também funciona abrir <code>http://ip:' + r.port + '</code> no navegador.';
+    $('#btnTunnel').hidden = false;
     store.set('hosting', true);
   } catch (e) { toast('Não foi possível hospedar: ' + e.message); }
+};
+
+$('#btnTunnel').onclick = async () => {
+  const b = $('#btnTunnel'), info = $('#tunnelInfo'); b.disabled = true; info.textContent = 'Criando túnel… (até ~20 s)';
+  try {
+    const r = await dsk.startTunnel();
+    const code = $('#inRoom').value || '';
+    info.innerHTML = 'Endereço público (válido enquanto o app estiver aberto):<br><b>' + esc(r.url) + '</b><br>Código da sala: <b>' + esc(code) + '</b><br><button id="btnCopyTunnel" class="wide">Copiar convite</button><br>Os outros jogadores abrem o endereço no navegador do celular (ou colam no app) e entram com o código.';
+    $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText('MapGen Planner\nEndereço: ' + r.url + '\nSala: ' + code).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
+  } catch (e) { info.textContent = 'Falhou: ' + e.message; }
+  b.disabled = false;
 };
 
 function renderRoom() {

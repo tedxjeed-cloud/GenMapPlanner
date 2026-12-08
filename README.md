@@ -46,3 +46,7 @@ Estrutura: `www/` (app, HTML/JS puro), `server/` (salas), `desktop/` (Electron),
 - Permissões do Android: apenas `INTERNET` (para entrar na sala).
 - Compile você mesmo (veja "Compilar") e compare: os hashes SHA-256 dos arquivos de `releases/` estão em `releases/SHA256SUMS.txt`.
 - Os binários não têm assinatura digital paga, por isso o Windows (SmartScreen) e o Play Protect podem avisar sobre "app não reconhecido". Isso é aviso de app novo, não de vírus.
+
+## Jogar pela internet (sem VPN) — túnel do Cloudflare
+
+No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app inicia o `cloudflared` (incluído no zip em `resources/bin/`, binário oficial da Cloudflare, licença Apache-2.0, https://github.com/cloudflare/cloudflared) e mostra um endereço `https://….trycloudflare.com` + botão **Copiar convite**. Os outros jogadores abrem o endereço no navegador do celular (ou colam no app) e entram com o código da sala. O endereço muda a cada vez; o PC do host precisa ficar ligado. SHA-256 do `cloudflared.exe` incluído: `d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba`.
