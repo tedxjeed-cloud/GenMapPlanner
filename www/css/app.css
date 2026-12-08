@@ -69,3 +69,10 @@ dialog hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 
 .callbox{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:10px;background:#1f2719}
 .callbtn{flex:1}.callbtn.on{background:#5a2a14;border-color:#ff5a2a}.callbtn.air.on,#callAir.on{background:#4d4410;border-color:#ffd23a}
+
+.only-m{display:none}
+@media (max-width:760px){
+ #panel{left:56px!important}
+ .tabs .only-m{display:block;flex:none;width:48px;font-size:18px}
+ #panel.collapsed #panelToggle{transform:rotate(180deg)}
+}

@@ -8,7 +8,7 @@ Planejador de estratégia sobre mapas de jogos (Arma Reforger e similares): posi
 - **25 ícones táticos** (estilo simbologia militar): fuzileiro, TL/SL/PL, comandante, AT, MG, AR, granadeiro, DM, sniper, recon, rádio (RTO), médico, engenheiro, suprimentos, tanque, blindado, caminhão, veículo leve, ponto de encontro, objetivo, CP, perigo/IED. 8 cores (vermelho = inimigo, losango).
 - Cada unidade tem **nome (rótulo)** — defina em "Nome dos próximos ícones" antes de colocar (numera sozinho: Alpha-1, Alpha-2…) ou edite depois na aba Objeto; dá para ocultar os nomes no mapa. Também: **rótulo, jogador responsável, direção e observações**. Aba **Posições** lista tudo; "só as minhas" mostra onde *você* deve ficar (suas unidades ganham um anel dourado no mapa).
 - **Chamados 📡 (Cold War)**: botão no mapa para marcar **Artilharia** (alvo + raio) ou **Rajada aérea** (entrada → saída). Aparecem para todos na hora, com aviso sonoro/vibração, quadrante (ex.: D5), quem chamou e há quanto tempo; dá para marcar como executado ou cancelar. Funcionam mesmo com a sala em somente leitura.
-- Desenho: mão livre, linha, **seta de movimento**, área circular, texto, borracha, ping (📣 / Alt+clique), grade de coordenadas (A1…), desfazer/refazer.
+- Desenho: mão livre, linha, **seta de movimento**, área circular ou quadrada, texto, borracha, ping (📣 / Alt+clique), grade de coordenadas (A1…), desfazer/refazer.
 - **Sala em tempo real** (pareamento por servidor + código da sala + senha opcional): todos veem as marcações, cursores e pings uns dos outros. O host pode travar a edição (somente leitura).
 - **Sem conexão?** Aba 💾 *Plano*: copie um **código de texto** (`MGP1:…`, cabe no Discord/WhatsApp) ou salve/abra um **arquivo `.mgplan`**. Há também autosave local.
 

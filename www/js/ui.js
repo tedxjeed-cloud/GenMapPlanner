@@ -94,7 +94,7 @@ $('#btnOpenMap').onclick = async () => {
 };
 
 // ---------- ferramentas ----------
-const TOOL_KEYS = { c: 'call', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+const TOOL_KEYS = { r: 'rect', c: 'call', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
 $('#nextLabel').value = S.nextLabel = store.get('nextLabel', '');
 $('#nextLabel').oninput = (e) => { S.nextLabel = e.target.value; store.set('nextLabel', S.nextLabel); };
 hooks.onUnitPlaced = () => {
@@ -134,6 +134,7 @@ $$('.tabs button').forEach((b) => (b.onclick = () => {
   showTab(b.dataset.tab);
 }));
 if (mobile()) $('#panel').classList.add('collapsed');
+$('#panelToggle').onclick = () => $('#panel').classList.toggle('collapsed');
 const activeTab = () => ($('.tabs button.on') || {}).dataset?.tab;
 
 // ---------- ícones personalizados ----------
@@ -184,7 +185,7 @@ function buildPalette() {
   $$('#colorRow .sw').forEach((b) => (b.onclick = () => setColor(b.dataset.c)));
   $('#palette').innerHTML = CATS.map((cat, ci) => `<h4>${cat}</h4><div class="grid">` +
     ICONS.filter((i) => i.cat === ci).map((i) => `<button class="ib ${i.id === S.icon ? 'on' : ''}" data-i="${i.id}" title="${esc(i.name)}"><img src="${iconUri(i.id, S.color)}" alt=""><span>${esc(i.name.replace(/ \(.*\)/, ''))}</span></button>`).join('') + '</div>').join('');
-  $$('#palette .ib').forEach((b) => (b.onclick = () => { S.icon = b.dataset.i; setTool('unit'); buildPalette(); }));
+  $$('#palette .ib').forEach((b) => (b.onclick = () => { S.icon = b.dataset.i; setTool('unit'); buildPalette(); if (mobile()) $('#panel').classList.add('collapsed'); }));
 }
 function setColor(c) {
   S.color = c; store.set('color', c); buildPalette();
@@ -241,7 +242,7 @@ function renderInspector(force) {
       <div class="row"><label class="chk"><input type="checkbox" data-f="arrow" ${o.arrow ? 'checked' : ''}> ponta de seta</label><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div>`;
     } else if (o.k === 'area') {
       h += `<label class="field">Rótulo da área<input data-f="label" value="${esc(o.label)}" placeholder="Ex.: Zona de ataque"></label>
-      <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div><p class="hint">Arraste a alça branca na borda para mudar o raio.</p>`;
+      <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div><p class="hint">Arraste a alça branca para redimensionar a área (círculo: borda; quadrado: canto inferior direito).</p>`;
     }
   } else h += `<p class="hint">${objs.length} objetos selecionados. Arraste para mover todos juntos. Use as cores acima para recolorir.</p>`;
   if (objs.length === 1 && objs[0].k === 'call') h += '';

@@ -247,7 +247,20 @@ function drawLine(o, ghost) {
   }
   ctx.restore();
 }
+function drawRect(o, ghost) {
+  const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s, sel = S.sel.has(o.id);
+  ctx.save(); ctx.globalAlpha = ghost ? 0.7 : 1;
+  ctx.fillStyle = o.color + '33'; ctx.strokeStyle = o.color; ctx.lineWidth = 2.5; if (o.dash) ctx.setLineDash([9, 6]);
+  ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+  if (sel) {
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.strokeRect(x - 4, y - 4, w + 8, h + 8); ctx.setLineDash([]);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + w, y + h, 7, 0, 7); ctx.fill(); ctx.stroke();
+  }
+  if (o.label) label(o.label, x + w / 2, y + h / 2 + 4, 13, '#fff', 'center');
+  ctx.restore();
+}
 function drawArea(o, ghost) {
+  if (o.shape === 'rect') return drawRect(o, ghost);
   const [x, y] = toScreen(o.x, o.y), r = o.r * view.s, sel = S.sel.has(o.id);
   ctx.save();
   ctx.globalAlpha = ghost ? 0.7 : 1;
@@ -307,6 +320,11 @@ function hitObj(o, sx, sy, tol) {
   if (o.k === 'call') {
     if (o.type === 'air') { const [ax, ay] = toScreen(o.x, o.y), [bx, by] = toScreen(o.x2, o.y2); return distSeg(sx, sy, ax, ay, bx, by) <= Math.max(14, (o.w || 20) * view.s / 2); }
     const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = Math.max(16, (o.r || 30) * view.s); return d <= r + 6;
+  }
+  if (o.k === 'area' && o.shape === 'rect') {
+    const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
+    const inside = sx >= x - tol && sx <= x + w + tol && sy >= y - tol && sy <= y + h + tol, inner = sx > x + tol && sx < x + w - tol && sy > y + tol && sy < y + h - tol;
+    return inside && (!inner || (w < 40 && h < 40));
   }
   if (o.k === 'area') { const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = o.r * view.s; return Math.abs(d - r) <= tol || (r < 30 && d <= r); }
   return false;
@@ -387,6 +405,7 @@ function begin(e, p, forcePan) {
     case 'line': return lineAction(p, false);
     case 'arrow': return lineAction(p, true);
     case 'circle': return circleAction(p);
+    case 'rect': return rectAction(p);
     case 'text': return textAction(p);
     case 'erase': return eraseAction(p);
   }
@@ -396,7 +415,17 @@ function begin(e, p, forcePan) {
 function selectAction(e, p) {
   // alça de redimensionar círculo
   const sel1 = S.sel.size === 1 ? S.objects.get([...S.sel][0]) : null;
-  if (sel1 && sel1.k === 'area' && canEdit()) {
+  if (sel1 && sel1.k === 'area' && sel1.shape === 'rect' && canEdit()) {
+    const [x, y] = toScreen(sel1.x + sel1.w, sel1.y + sel1.h);
+    if (Math.hypot(p.x - x, p.y - y) < 16) {
+      const before = clone(sel1);
+      return {
+        move(q) { const [mx, my] = toMap(q.x, q.y); const o = clone(S.objects.get(before.id)); o.w = Math.max(5, mx - o.x); o.h = Math.max(5, my - o.y); live([{ a: 'set', o }]); },
+        up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
+      };
+    }
+  }
+  if (sel1 && sel1.k === 'area' && sel1.shape !== 'rect' && canEdit()) {
     const [x, y] = toScreen(sel1.x, sel1.y);
     if (Math.hypot(p.x - (x + sel1.r * view.s), p.y - y) < 14) {
       const before = clone(sel1);
@@ -503,6 +532,17 @@ function callAction(p) {
       const o = { ...mk(), id: uid(), x: +a[0].toFixed(1), y: +a[1].toFixed(1), t: Date.now(), by_name: S.me.name || 'Jogador', status: 'active', note: '' };
       if (o.type === 'air') { o.x2 = +b[0].toFixed(1); o.y2 = +b[1].toFixed(1); } else o.r = +o.r.toFixed(1);
       commit([{ a: 'set', o }]); hooks.onCallPlaced && hooks.onCallPlaced(o);
+    },
+  };
+}
+function rectAction(p) {
+  const a = toMap(p.x, p.y); let b = a;
+  const mk = () => ({ id: 'p', k: 'area', shape: 'rect', x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]), color: S.color, dash: S.opts.dash, label: '' });
+  return {
+    move(q) { b = toMap(q.x, q.y); preview = { k: 'area', o: mk() }; redraw(); },
+    up(q) {
+      preview = null; if (Math.hypot(q.x - p.x, q.y - p.y) < 8) return;
+      const o = mk(); commit([{ a: 'set', o: { ...o, id: uid(), x: +o.x.toFixed(1), y: +o.y.toFixed(1), w: +o.w.toFixed(1), h: +o.h.toFixed(1) } }]);
     },
   };
 }
