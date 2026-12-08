@@ -37,3 +37,10 @@ O workflow `.github/workflows/build.yml` gera o APK e o zip do Windows no GitHub
 - **Ícones próprios**: botão "＋ Adicionar ícone" (aba Ícones) — escolha uma imagem, nome, grupo (existente ou novo) e se usa moldura colorida. Os ícones são enviados a todos na sala e vão junto no plano/código.
 
 Estrutura: `www/` (app, HTML/JS puro), `server/` (salas), `desktop/` (Electron), `android/` (Capacitor), `tools/` (ícones e build).
+
+## Transparência / segurança
+- Código 100% aberto neste repositório (HTML/JS puro em `www/`, servidor em `server/relay.js`, shell desktop em `desktop/`). Não há telemetria, anúncios, contas nem chamadas a servidores de terceiros.
+- O app só abre conexão de rede com o servidor de sala que **você** digita (`IP:porta`). Sem sala, funciona 100% offline.
+- Permissões do Android: apenas `INTERNET` (para entrar na sala).
+- Compile você mesmo (veja "Compilar") e compare: os hashes SHA-256 dos arquivos de `releases/` estão em `releases/SHA256SUMS.txt`.
+- Os binários não têm assinatura digital paga, por isso o Windows (SmartScreen) e o Play Protect podem avisar sobre "app não reconhecido". Isso é aviso de app novo, não de vírus.
