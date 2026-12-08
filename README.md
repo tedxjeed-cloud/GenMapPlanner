@@ -62,4 +62,5 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 
 
 ## Aviso
-- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, corrigi, e pedi pra ele melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
+- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
+- Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
