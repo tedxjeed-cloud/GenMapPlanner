@@ -4,7 +4,7 @@ import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, cus
 import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
-import { Net, normalizeUrl, isShortCode, resolveCode } from './net.js';
+import { Net, normalizeUrl, isShortCode, resolveCode, extractCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -492,6 +492,7 @@ async function connectNow() {
   const name = $('#inName').value.trim(); let room = $('#inRoom').value.trim().toUpperCase(), raw = $('#inUrl').value.trim();
   if (!name) return toast('Informe seu nome');
   if (!room) return toast('Informe o código da sala');
+  if (isShortCode(room)) room = extractCode(room); // aceita colar o link do convite inteiro
   if (isShortCode(room) && !raw) {
     try { toast('Procurando a sala ' + room + '…'); const r = await resolveCode(room); raw = r.url; room = r.room; $('#inRoom').value = room; }
     catch (e) { return toast(e.message, 4000); }

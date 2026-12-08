@@ -55,11 +55,12 @@ export class Net {
 }
 
 // Código curto do diretório (ex.: FM-4821). Devolve {url, room} ou lança erro com mensagem amigável.
-export const isShortCode = (c) => /^FM-?\d{4}$/i.test((c || '').trim());
+export const extractCode = (c) => { const m = String(c || '').toUpperCase().match(/FM-?(\d{4})/); return m ? 'FM-' + m[1] : null; };
+export const isShortCode = (c) => !!extractCode(c);
 export async function resolveCode(code) {
   const cfg = await fetch('config.json', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({}));
   if (!cfg.directory) throw new Error('Este app não tem diretório de códigos configurado');
-  const c = code.trim().toUpperCase().replace(/^FM-?/, 'FM-');
+  const c = extractCode(code);
   const r = await fetch(cfg.directory.replace(/\/+$/, '') + '/api/resolve/' + c, { cache: 'no-store' });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'não foi possível achar o código');
