@@ -34,4 +34,6 @@ npm start
 ```
 O workflow `.github/workflows/build.yml` gera o APK e o zip do Windows no GitHub Actions. O APK em `releases/` é assinado com a chave de debug (instalável direto; para a Play Store é preciso um keystore de release).
 
+- **Ícones próprios**: botão "＋ Adicionar ícone" (aba Ícones) — escolha uma imagem, nome, grupo (existente ou novo) e se usa moldura colorida. Os ícones são enviados a todos na sala e vão junto no plano/código.
+
 Estrutura: `www/` (app, HTML/JS puro), `server/` (salas), `desktop/` (Electron), `android/` (Capacitor), `tools/` (ícones e build).

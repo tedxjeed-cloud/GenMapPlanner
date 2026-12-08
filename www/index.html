@@ -59,6 +59,7 @@
             <label>Linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label>
             <label class="chk"><input type="checkbox" id="optDash"> tracejado</label>
           </div>
+          <button id="btnAddIcon" class="wide" style="margin-bottom:6px">＋ Adicionar ícone</button>
           <div id="palette"></div>
         </section>
         <section id="tab-obj" hidden><div id="inspector"></div></section>
@@ -127,6 +128,19 @@
   <div class="row"><button id="btnLoadCode">Carregar código</button><button id="btnLoadFile">📂 Abrir arquivo…</button></div>
   <div class="row"><button id="btnClear" class="danger">🗑 Limpar tudo</button></div>
   <div class="actions"><button class="close">Fechar</button></div>
+</dialog>
+
+<!-- Ícones personalizados -->
+<dialog id="dIcon">
+  <h3>Adicionar ícone</h3>
+  <div class="row"><button id="icPick">🖼 Escolher imagem…</button><img id="icPrev" alt="" style="width:64px;height:64px;object-fit:contain;background:#0e120b;border-radius:8px;display:none"></div>
+  <label>Nome <input id="icName" maxlength="40" placeholder="Ex.: Drone"></label>
+  <label>Grupo <select id="icGroup"></select></label>
+  <label id="icNewWrap" hidden>Nome do novo grupo <input id="icNewGroup" maxlength="30" placeholder="Ex.: Equipamentos"></label>
+  <label class="chk"><input type="checkbox" id="icFrame" checked> usar moldura colorida (cor da facção)</label>
+  <p class="hint">Use PNG/SVG com fundo transparente. Sem moldura, a imagem aparece como é e a cor escolhida não altera o ícone. Em uma sala, o ícone é enviado a todos os participantes.</p>
+  <div id="icList"></div>
+  <div class="actions"><button class="close">Fechar</button><button id="icAdd" class="primary">Adicionar</button></div>
 </dialog>
 
 <!-- Texto -->

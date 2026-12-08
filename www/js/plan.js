@@ -1,5 +1,6 @@
 // Salvar / carregar / compartilhar planos (arquivo .mgplan e código de texto).
 import { S, listObjects } from './state.js';
+import { customIcons } from './icons.js';
 
 export const FORMAT = 'mapgenplanner';
 
@@ -8,7 +9,7 @@ export function buildPlan({ embedMap = true } = {}) {
   if (ref && !embedMap) delete ref.data;
   return {
     format: FORMAT, v: 1, saved: new Date().toISOString(),
-    map: ref, objects: listObjects().map((o) => { const c = { ...o }; return c; }),
+    map: ref, icons: (() => { const used = new Set(listObjects().map((o) => o.icon)); return customIcons().filter((i) => used.has(i.id)); })(), objects: listObjects().map((o) => { const c = { ...o }; return c; }),
   };
 }
 

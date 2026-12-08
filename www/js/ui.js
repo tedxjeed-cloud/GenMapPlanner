@@ -1,6 +1,6 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { S, on, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
-import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri } from './icons.js';
+import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
 import { initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor } from './canvas.js';
 import { BUNDLED, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl } from './net.js';
@@ -120,6 +120,48 @@ $$('.tabs button').forEach((b) => (b.onclick = () => {
 }));
 if (mobile()) $('#panel').classList.add('collapsed');
 const activeTab = () => ($('.tabs button.on') || {}).dataset?.tab;
+
+// ---------- ícones personalizados ----------
+const saveIcons = () => store.set('icons', customIcons());
+(store.get('icons', []) || []).forEach((i) => { try { registerIcon(i); } catch {} });
+let pendingIcon = null;
+async function imageToIcon(file) {
+  const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+  const img = await loadImage(url);
+  const w = img.naturalWidth || 128, h = img.naturalHeight || 128, k = Math.min(1, 128 / Math.max(w, h)) * (w < 128 && h < 128 ? 128 / Math.max(w, h) : 1);
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+function renderIconDialog() {
+  const sel = $('#icGroup'), cur = sel.value;
+  sel.innerHTML = CATS.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('') + '<option value="new">➕ Novo grupo…</option>';
+  if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  $('#icNewWrap').hidden = sel.value !== 'new';
+  const mine = customIcons();
+  $('#icList').innerHTML = mine.length ? '<hr><div class="hint">Seus ícones</div>' + mine.map((i) => `<div class="user"><img src="${iconUri(i.id, S.color)}" style="width:30px;height:30px" alt=""><span style="flex:1">${esc(i.name)} <small style="color:var(--mut)">· ${esc(i.group)}</small></span><button data-del="${esc(i.id)}" class="danger" style="min-height:30px;padding:2px 8px">🗑</button></div>`).join('') : '';
+  $$('#icList [data-del]').forEach((b) => (b.onclick = () => {
+    if (!confirm('Remover este ícone? Marcações que o usam passam a aparecer como Fuzileiro neste aparelho.')) return;
+    removeIcon(b.dataset.del); saveIcons(); renderIconDialog(); buildPalette(); redraw();
+  }));
+}
+$('#btnAddIcon').onclick = () => { pendingIcon = null; $('#icPrev').style.display = 'none'; $('#icName').value = ''; renderIconDialog(); $('#dIcon').showModal(); };
+$('#icGroup').onchange = () => { $('#icNewWrap').hidden = $('#icGroup').value !== 'new'; };
+$('#icPick').onclick = async () => {
+  const f = await pickFile('image/*'); if (!f) return;
+  try { pendingIcon = await imageToIcon(f); $('#icPrev').src = pendingIcon; $('#icPrev').style.display = ''; if (!$('#icName').value) $('#icName').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40); } catch (e) { toast('Imagem inválida: ' + e.message); }
+};
+$('#icAdd').onclick = () => {
+  if (!pendingIcon) return toast('Escolha uma imagem');
+  const name = $('#icName').value.trim(); if (!name) return toast('Dê um nome ao ícone');
+  let group;
+  if ($('#icGroup').value === 'new') { group = $('#icNewGroup').value.trim(); if (!group) return toast('Informe o nome do novo grupo'); }
+  else group = CATS[+$('#icGroup').value];
+  const ic = { id: 'c-' + uid(), name, group, data: pendingIcon, frame: $('#icFrame').checked };
+  registerIcon(ic); saveIcons(); if (net.isOpen) net.send({ t: 'icon', icon: ic });
+  S.icon = ic.id; setTool('unit'); buildPalette(); pendingIcon = null; $('#icPrev').style.display = 'none'; $('#icName').value = '';
+  renderIconDialog(); toast('Ícone adicionado ao grupo "' + group + '"');
+};
 
 // ---------- paleta de ícones / cores ----------
 function buildPalette() {
@@ -270,6 +312,7 @@ let autoT; on('changed', () => { clearTimeout(autoT); autoT = setTimeout(autosav
 async function onMessage(m) {
   switch (m.t) {
     case 'welcome': return onWelcome(m);
+    case 'icon': registerIcon(m.icon); saveIcons(); buildPalette(); redraw(); break;
     case 'ops': applyOps(m.ops); redraw(); break;
     case 'users': S.users = m.users; $('#netTxt').textContent = `Sala ${S.room} · ${S.users.length}`; renderRoom(); if (activeTab() === 'obj') renderInspector(true); break;
     case 'map': if (m.map) await setMap(m.map); break;
@@ -284,7 +327,9 @@ async function onWelcome(m) {
   const rejoin = S.room === cfg.room && S.joined;
   S.isHost = m.host; S.guestEdit = m.guestEdit; S.users = m.users; S.connected = true;
   const prevRoom = S.room; S.room = cfg.room; S.joined = true;
+  (m.icons || []).forEach((i) => registerIcon(i)); if ((m.icons || []).length) { saveIcons(); buildPalette(); }
   const srv = new Map(m.objects.map((o) => [o.id, o]));
+  for (const i of customIcons()) if (!(m.icons || []).some((x) => x.id === i.id)) net.send({ t: 'icon', icon: i });
   if (m.fresh || (m.host && !m.objects.length && !m.tomb.length)) {
     net.send({ t: 'map', map: S.mapRef });
     const all = listObjects().map((o) => ({ a: 'set', o }));
@@ -378,6 +423,7 @@ $('#btnSaveFile').onclick = async () => {
 };
 async function applyPlan(plan) {
   if (!canEdit()) return toast('Sala em modo somente leitura — peça ao host para liberar a edição');
+  (plan.icons || []).forEach((i) => { registerIcon(i); if (net.isOpen) net.send({ t: 'icon', icon: i }); }); saveIcons(); buildPalette();
   if (listObjects().length && !confirm('Substituir as marcações atuais pelo plano carregado?')) return;
   if (plan.map && (!S.connected || S.isHost)) await setMap(plan.map, { broadcast: true });
   else if (plan.map && S.mapRef && plan.map.id !== S.mapRef.id) toast('O mapa do plano é diferente do mapa da sala (só o host troca o mapa)');

@@ -85,6 +85,11 @@ export function iconSvg(id, color) {
   const frame = hostile
     ? `<polygon points="32,3 61,32 32,61 3,32" fill="${color}" stroke="#0d1117" stroke-width="3" stroke-linejoin="round"/>`
     : `<rect x="5" y="13" width="54" height="38" rx="4" fill="${color}" stroke="#0d1117" stroke-width="3"/>`;
+  if (ic.custom) {
+    if (!ic.frame) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128"><image href="${ic.data}" x="0" y="0" width="64" height="64" preserveAspectRatio="xMidYMid meet"/></svg>`;
+    const im = `<image href="${ic.data}" x="12" y="16" width="40" height="32" preserveAspectRatio="xMidYMid meet"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">${frame}${hostile ? `<g transform="translate(32 32) scale(.64) translate(-32 -32)">${im}</g>` : im}</svg>`;
+  }
   const g = hostile ? `<g transform="translate(32 32) scale(.64) translate(-32 -32)">${ic.g}</g>` : ic.g;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128">${frame}${g}</svg>`;
 }
@@ -104,3 +109,23 @@ export function iconImage(id, color, onLoad) {
   }
   return e.ok ? e.img : null;
 }
+
+// ---------- ícones personalizados ----------
+/** Registra (ou atualiza) um ícone personalizado {id,name,group,data,frame}. */
+export function registerIcon(ic) {
+  let ci = CATS.indexOf(ic.group);
+  if (ci < 0) { CATS.push(ic.group); ci = CATS.length - 1; }
+  const entry = { id: ic.id, name: ic.name, cat: ci, custom: true, data: ic.data, frame: ic.frame !== false, group: ic.group };
+  const i = ICONS.findIndex((x) => x.id === ic.id);
+  if (i >= 0) ICONS[i] = entry; else ICONS.push(entry);
+  ICON_BY_ID[ic.id] = entry;
+  for (const k of [...cache.keys()]) if (k.startsWith(ic.id)) cache.delete(k);
+  return entry;
+}
+export function removeIcon(id) {
+  const i = ICONS.findIndex((x) => x.id === id && x.custom);
+  if (i < 0) return;
+  ICONS.splice(i, 1); delete ICON_BY_ID[id];
+  for (const k of [...cache.keys()]) if (k.startsWith(id)) cache.delete(k);
+}
+export const customIcons = () => ICONS.filter((i) => i.custom).map((i) => ({ id: i.id, name: i.name, group: i.group, data: i.data, frame: i.frame }));

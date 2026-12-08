@@ -61,7 +61,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
         if (!code) return send(ws, { t: 'error', code: 'room', msg: 'Informe o código da sala' });
         let r = rooms.get(code), fresh = false;
         if (!r) {
-          r = { code, pass: m.pass || '', hostId: String(m.id), guestEdit: true, map: null, objects: new Map(), tomb: new Map(), clients: new Map(), last: Date.now() };
+          r = { code, pass: m.pass || '', hostId: String(m.id), guestEdit: true, map: null, icons: new Map(), objects: new Map(), tomb: new Map(), clients: new Map(), last: Date.now() };
           rooms.set(code, r); fresh = true; log('sala criada ' + code);
         } else if (r.pass && r.pass !== (m.pass || '')) {
           return send(ws, { t: 'error', code: 'pass', msg: 'Senha da sala incorreta' });
@@ -72,7 +72,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
         r.clients.set(ws, me);
         send(ws, {
           t: 'welcome', fresh, host: me.id === r.hostId, guestEdit: r.guestEdit, map: r.map,
-          objects: [...r.objects.values()], tomb: [...r.tomb.entries()], users: usersOf(r),
+          icons: [...r.icons.values()], objects: [...r.objects.values()], tomb: [...r.tomb.entries()], users: usersOf(r),
         });
         broadcast(r, { t: 'users', users: usersOf(r) }, ws);
         return;
@@ -110,6 +110,14 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
           if (typeof m.guestEdit === 'boolean') room.guestEdit = m.guestEdit;
           broadcast(room, { t: 'settings', guestEdit: room.guestEdit });
           break;
+        case 'icon': {
+          const ic = m.icon;
+          if (!ic || typeof ic.id !== 'string' || typeof ic.data !== 'string' || ic.data.length > 300000) return;
+          if (!isHost && !room.guestEdit) return;
+          room.icons.set(ic.id, { id: ic.id.slice(0, 40), name: String(ic.name || '').slice(0, 60), group: String(ic.group || '').slice(0, 40), data: ic.data, frame: ic.frame !== false });
+          broadcast(room, { t: 'icon', icon: room.icons.get(ic.id) }, ws);
+          break;
+        }
         case 'ping':
           broadcast(room, { t: 'ping', x: +m.x, y: +m.y, from: me.id, name: me.name, color: m.color }, ws);
           break;
