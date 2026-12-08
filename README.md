@@ -1,6 +1,10 @@
 # General's Map Planner
 
-Planejador de estratégia sobre mapas de jogos (Arma Reforger e similares): posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
+## Aviso
+- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
+- Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
+
+Planejador de estratégia sobre mapas, especificamente pretendido pra usar no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
 
 ## Recursos
 - **Mapas**: 2 mapas embutidos (`www/maps/`) + abrir qualquer imagem do dispositivo.
@@ -11,7 +15,7 @@ Planejador de estratégia sobre mapas de jogos (Arma Reforger e similares): posi
 - **Atalhos rápidos**: clique direito no mapa (PC) ou segure o dedo (celular) abre o menu de ordens/sinais/apoio. **Dois dedos** movem/ampliam o mapa sem desenhar. Botão **Limpar tudo** no topo (com confirmação; ↶ desfaz).
 - Desenho: mão livre, linha, **seta de movimento**, área circular ou quadrada, texto, borracha, ping (📣 / Alt+clique), grade de coordenadas (A1…), desfazer/refazer.
 - **Sala em tempo real** (pareamento por servidor + código da sala + senha opcional): todos veem as marcações, cursores e pings uns dos outros. O host pode travar a edição (somente leitura).
-- **Sem conexão?** Aba 💾 *Plano*: copie um **código de texto** (`MGP1:…`, cabe no Discord/WhatsApp) ou salve/abra um **arquivo `.mgplan`**. Há também autosave local.
+- **Sem conexão?** Aba 💾 *Plano*: copie um **código de texto** (`MGP1:…`, cabe no Discord) ou salve/abra um **arquivo `.mgplan`**. Há também autosave local.
 
 ## Como a sala funciona
 Todos se conectam a um pequeno servidor de salas (`server/relay.js`, Node.js):
@@ -60,10 +64,6 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 - Nome: General's Map Planner. Removidas as variantes "ESRGAN 8x".
 - Grade: Khokhlovka A–J × 1–7; Valley View A–G × 1–7 (como no jogo); qualquer outro mapa carregado usa A–J × 1–7 dividindo a imagem.
 
-
-## Aviso
-- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
-- Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
 
 ## v1.2
 - Ícones das ordens menores (0,30) e nova **escala dos ícones e textos** (Mapa → "Escala dos ícones e textos"): no celular o padrão é 0,7 e dá para ajustar de 0,4 a 1,5.
