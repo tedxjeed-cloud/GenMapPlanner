@@ -343,8 +343,9 @@ function renderInspector(force) {
     const f = inp.dataset.f, id = objs[0].id;
     const val = () => (inp.type === 'checkbox' ? inp.checked : inp.type === 'range' || inp.type === 'number' ? +inp.value : inp.value);
     const sync = () => $$(`[data-f=${f}]`, el).forEach((x) => { if (x !== inp) x.value = inp.value; });
-    inp.addEventListener('input', () => { sync(); editField(id, { [f]: val() }, inp.type === 'checkbox'); });
-    inp.addEventListener('change', () => editField(id, { [f]: val() }, true));
+    const remember = () => { if (f === 'size' && objs[0].k === 'unit') setUSize(val()); };   // o tamanho do último ícone editado vira o tamanho dos próximos
+    inp.addEventListener('input', () => { sync(); editField(id, { [f]: val() }, inp.type === 'checkbox'); remember(); });
+    inp.addEventListener('change', () => { editField(id, { [f]: val() }, true); remember(); });
   });
   const fovEdit = (fn, final) => { const cur = S.objects.get(objs[0].id); if (!cur || !cur.fov) return; editField(cur.id, { fov: fn({ ...cur.fov }) }, final); };
   const fovOn = $('#fovOn', el);
