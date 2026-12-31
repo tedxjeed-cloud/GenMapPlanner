@@ -17,6 +17,7 @@
  <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
+ <symbol id="i-block" viewBox="0 0 24 24"><path d="M3 18h18M3 12h18M3 6h18M8 6v6M16 6v6M12 12v6M6 12v6M18 12v6"/></symbol>
  <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol>
  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
  <symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M13 19h7"/></symbol>
@@ -58,6 +59,7 @@
       <button data-tool="arrow" title="Seta de movimento (A)"><svg class="ico"><use href="#i-arrow"/></svg></button>
       <button data-tool="circle" title="Área circular (O)"><svg class="ico"><use href="#i-circle"/></svg></button>
       <button data-tool="rect" title="Área quadrada (R)"><svg class="ico"><use href="#i-rect"/></svg></button>
+      <button data-tool="block" title="Obstáculo de visão (B): bloqueia o campo de visão dos cones"><svg class="ico"><use href="#i-block"/></svg></button>
       <button data-tool="text" title="Texto (T)"><svg class="ico"><use href="#i-text"/></svg></button>
       <i class="sepv"></i>
       <button data-tool="erase" title="Borracha (E)"><svg class="ico"><use href="#i-erase"/></svg></button>
@@ -122,6 +124,8 @@
 
         <section id="tab-draw" hidden>
           <div class="row"><label class="grow">Espessura da linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label><label class="chk"><input type="checkbox" id="optDash"> tracejado</label></div>
+          <div class="field">Obstáculos de visão <small class="hint">(ferramenta ▦ na barra lateral)</small>
+            <div class="row"><button class="chip on" data-bs="wall">Parede (arraste uma linha)</button><button class="chip" data-bs="rect">Bloco (arraste uma área)</button></div></div>
           <p class="hint">Use as ferramentas da barra lateral: mão livre, linha, seta, círculo, quadrado e texto. A cor vem da paleta acima. Para mover/editar, use ↖ e toque no desenho.</p>
           <div class="row"><button id="btnClear2" class="btn warn wide">Limpar tudo</button></div>
         </section>

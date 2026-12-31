@@ -93,6 +93,7 @@ function draw() {
   const objs = [...S.objects.values()].sort((a, b) => a.rev - b.rev);
   for (const o of objs) if (o.k === 'area') drawArea(o);
   for (const o of objs) if (o.k === 'unit' && o.fov) drawFov(o);
+  for (const o of objs) if (o.k === 'block') drawBlock(o);
   for (const o of objs) if (o.k === 'line') drawLine(o);
   for (const o of objs) if (o.k === 'text') drawText(o);
   for (const o of objs) if (o.k === 'unit') drawUnit(o);
@@ -233,56 +234,180 @@ function drawMark(o, ghost) {
 }
 
 // ---------- campo de visão (cone) ----------
-// unit.fov = { a1, a2, len, op }: bordas em graus (0° = leste, horário, igual ao mapa), alcance em px do mapa, opacidade 0..1
+// unit.fov = { a1, a2, len, op, occl, broken, pts }
+//   a1/a2: bordas em graus (0° = leste, horário, igual ao mapa); len: alcance em px do mapa; op: opacidade 0..1
+//   occl: false desliga o bloqueio por obstáculos (padrão: ligado)
+//   broken: LoS "quebrado": pts = [{a,l}, …] vértices da borda externa (cada um independente); a1/a2 acompanham o 1º/último
 const normDeg = (d) => ((d % 360) + 360) % 360;
+const RAD = Math.PI / 180;
 const fovSpan = (f) => normDeg(f.a2 - f.a1) || 360;
 export function defaultFov(o, op = 0.25) {
   const dir = o.rot !== null && o.rot !== undefined ? o.rot - 90 : -90;   // direção da unidade (0° = norte) ou para cima
   return { a1: normDeg(dir - 30), a2: normDeg(dir + 30), len: 160, op };
 }
+export const fovToBroken = (f) => { const sp = fovSpan(f); return { ...f, broken: true, pts: [{ a: normDeg(f.a1), l: f.len }, { a: normDeg(f.a1 + sp / 2), l: f.len }, { a: normDeg(f.a1 + sp), l: f.len }] }; };
+export const fovToCone = (f) => { const n = f.pts.length, len = Math.round(f.pts.reduce((t, q) => t + q.l, 0) / n); const { pts, broken, ...r } = f; return { ...r, a1: f.pts[0].a, a2: f.pts[n - 1].a, len }; };
+export function fovRotate(f, delta) {
+  const g = { ...f, a1: normDeg(f.a1 + delta), a2: normDeg(f.a2 + delta) };
+  if (f.broken) g.pts = f.pts.map((q) => ({ a: normDeg(q.a + delta), l: q.l }));
+  return g;
+}
+export const fovMid = (f) => normDeg(f.a1 + fovSpan(f) / 2);
+function validPts(pts) {
+  let prev = 0;
+  for (let i = 1; i < pts.length; i++) { const off = normDeg(pts[i].a - pts[0].a); if (off < prev + 0.5 || off > 357) return false; prev = off; }
+  return true;
+}
+let lastVtx = -1;
+export function fovAddPoint(f) {
+  const n = f.pts.length; let best = 0, bg = -1;
+  for (let i = 0; i < n - 1; i++) { const g = normDeg(f.pts[i + 1].a - f.pts[i].a); if (g > bg) { bg = g; best = i; } }
+  const A = f.pts[best], B = f.pts[best + 1], pts = f.pts.slice();
+  pts.splice(best + 1, 0, { a: normDeg(A.a + bg / 2), l: Math.round((A.l + B.l) / 2) });
+  return { ...f, pts };
+}
+export function fovRemovePoint(f) {
+  const n = f.pts.length; if (n <= 2) return f;
+  let i = lastVtx > 0 && lastVtx < n - 1 ? lastVtx : Math.floor((n - 1) / 2);
+  if (i <= 0 || i >= n - 1) i = 1;
+  lastVtx = -1; return { ...f, pts: f.pts.filter((_, k) => k !== i) };
+}
 function rgba(hex, a) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || '#ffffff') || [0, 'ff', 'ff', 'ff'];
   return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
 }
-function fovGeom(o) {
-  const [x, y] = toScreen(o.x, o.y), f = o.fov, r = f.len * view.s, sp = fovSpan(f);
-  const at = (deg) => [x + Math.cos((deg * Math.PI) / 180) * r, y + Math.sin((deg * Math.PI) / 180) * r];
-  return { x, y, r, sp, e1: at(f.a1), e2: at(f.a1 + sp), mid: at(f.a1 + sp / 2) };
+// obstáculos (k:'block') -> segmentos em coordenadas do mapa; blocos que contêm a unidade não a bloqueiam
+function blockSegs(ox, oy) {
+  const segs = [];
+  for (const b of S.objects.values()) {
+    if (b.k !== 'block') continue;
+    if (b.shape === 'rect') {
+      const x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
+      if (ox > x1 && ox < x2 && oy > y1 && oy < y2) continue;
+      segs.push([x1, y1, x2, y1], [x2, y1, x2, y2], [x2, y2, x1, y2], [x1, y2, x1, y1]);
+    } else segs.push([b.x, b.y, b.x2, b.y2]);
+  }
+  return segs;
 }
+function rayHit(ox, oy, dx, dy, sg) {      // distância t>0 do raio ao segmento, ou Infinity
+  const ex = sg[2] - sg[0], ey = sg[3] - sg[1], den = dx * ey - dy * ex;
+  if (Math.abs(den) < 1e-9) return Infinity;
+  const t = ((sg[0] - ox) * ey - (sg[1] - oy) * ex) / den, u = ((sg[0] - ox) * dy - (sg[1] - oy) * dx) / den;
+  return t > 1e-6 && u >= -1e-9 && u <= 1 + 1e-9 ? t : Infinity;
+}
+// polígono do campo de visão (coordenadas do mapa), já recortado pelos obstáculos
+function fovPoly(o) {
+  const f = o.fov, sp = f.broken ? normDeg(f.pts[f.pts.length - 1].a - f.pts[0].a) || 360 : fovSpan(f), start = f.broken ? f.pts[0].a : f.a1;
+  const segs = f.occl === false ? [] : blockSegs(o.x, o.y), offs = new Set([0, sp]);
+  for (let d = 1; d < sp; d++) offs.add(d);
+  if (f.broken) for (const q of f.pts) offs.add(normDeg(q.a - start));
+  for (const sg of segs) for (const [px, py] of [[sg[0], sg[1]], [sg[2], sg[3]]]) {
+    const off = normDeg((Math.atan2(py - o.y, px - o.x) / RAD) - start);
+    for (const e of [-0.02, 0, 0.02]) { const v = off + e; if (v > 0 && v < sp) offs.add(v); }
+  }
+  const list = [...offs].sort((x, y) => x - y), pts = [];
+  const vtx = f.broken ? f.pts.map((q) => ({ off: normDeg(q.a - start) || 0, l: q.l, x: o.x + Math.cos(q.a * RAD) * q.l, y: o.y + Math.sin(q.a * RAD) * q.l })) : null;
+  if (vtx) vtx[vtx.length - 1].off = sp;
+  for (const off of list) {
+    const th = (start + off) * RAD, dx = Math.cos(th), dy = Math.sin(th);
+    let r = f.len;
+    if (vtx) {
+      let i = 0; while (i < vtx.length - 2 && off > vtx[i + 1].off) i++;
+      const A = vtx[i], B = vtx[i + 1], t = rayHit(o.x, o.y, dx, dy, [A.x, A.y, B.x, B.y]);
+      r = Number.isFinite(t) ? t : (A.l + B.l) / 2;
+    }
+    for (const sg of segs) { const t = rayHit(o.x, o.y, dx, dy, sg); if (t < r) r = t; }
+    pts.push([o.x + dx * r, o.y + dy * r]);
+  }
+  return { pts, full: sp >= 359.5 };
+}
+function fovMaxLen(f) { return f.broken ? Math.max(...f.pts.map((q) => q.l)) : f.len; }
 function drawFov(o) {
-  const f = o.fov, g = fovGeom(o), a1 = (f.a1 * Math.PI) / 180, a2 = a1 + (g.sp * Math.PI) / 180, op = Math.max(0.03, Math.min(0.8, f.op ?? 0.25));
+  const f = o.fov, [x, y] = toScreen(o.x, o.y), op = Math.max(0.03, Math.min(0.8, f.op ?? 0.25)), poly = fovPoly(o);
   ctx.save();
-  const grd = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r);
+  const grd = ctx.createRadialGradient(x, y, 0, x, y, Math.max(8, fovMaxLen(f) * view.s));
   grd.addColorStop(0, rgba(o.color, op)); grd.addColorStop(1, rgba(o.color, op * 0.55));
-  ctx.beginPath(); if (g.sp < 359.5) ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, g.r, a1, a2); if (g.sp < 359.5) ctx.closePath();
+  ctx.beginPath();
+  if (!poly.full) ctx.moveTo(x, y);
+  poly.pts.forEach((q, i) => { const [sx, sy] = toScreen(q[0], q[1]); (i === 0 && poly.full) ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy); });
+  ctx.closePath();
   ctx.fillStyle = grd; ctx.fill();
   ctx.lineJoin = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
   ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(o.color, 0.9); ctx.stroke();
   ctx.restore();
 }
+// alças: cone normal = 2 pontas + meio (gira); LoS quebrado = um ponto por vértice
+function fovHandles(o) {
+  const f = o.fov, [x, y] = toScreen(o.x, o.y), at = (deg, l) => [x + Math.cos(deg * RAD) * l * view.s, y + Math.sin(deg * RAD) * l * view.s];
+  if (f.broken) return f.pts.map((q, i) => ({ n: 'v' + i, pt: at(q.a, q.l), r: 7 }));
+  const sp = fovSpan(f);
+  return [{ n: 'e1', pt: at(f.a1, f.len), r: 7 }, { n: 'e2', pt: at(f.a1 + sp, f.len), r: 7 }, { n: 'mid', pt: at(f.a1 + sp / 2, f.len), r: 5 }];
+}
 function drawFovHandles(o) {
-  const g = fovGeom(o);
   ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#fff';
-  for (const [pt, rr] of [[g.e1, 7], [g.e2, 7], [g.mid, 5]]) { ctx.beginPath(); ctx.arc(pt[0], pt[1], rr, 0, 7); ctx.fill(); ctx.stroke(); }
+  for (const h of fovHandles(o)) { ctx.beginPath(); ctx.arc(h.pt[0], h.pt[1], h.r, 0, 7); ctx.fill(); ctx.stroke(); }
   ctx.restore();
 }
 function fovHandleAt(o, p) {
-  const g = fovGeom(o);
-  for (const [n, pt] of [['e1', g.e1], ['e2', g.e2], ['mid', g.mid]]) if (Math.hypot(p.x - pt[0], p.y - pt[1]) < 18) return n;
+  for (const h of fovHandles(o)) if (Math.hypot(p.x - h.pt[0], p.y - h.pt[1]) < 18) return h.n;
   return null;
 }
 function fovDrag(before, handle) {
+  if (handle[0] === 'v') lastVtx = +handle.slice(1);
   return {
     move(q) {
       const [mx, my] = toMap(q.x, q.y), o = clone(S.objects.get(before.id)), f = { ...o.fov };
-      const ang = (Math.atan2(my - o.y, mx - o.x) * 180) / Math.PI, d = Math.hypot(mx - o.x, my - o.y);
-      if (handle === 'e1') { const ns = normDeg(f.a2 - ang) || 360; if (ns >= 3 && ns <= 357) f.a1 = normDeg(ang); }
-      else if (handle === 'e2') { const ns = normDeg(ang - f.a1) || 360; if (ns >= 3 && ns <= 357) f.a2 = normDeg(ang); }
-      else { const delta = ang - (f.a1 + fovSpan(f) / 2); f.a1 = normDeg(f.a1 + delta); f.a2 = normDeg(f.a2 + delta); }
-      f.len = Math.max(20, +d.toFixed(1));
+      const ang = normDeg((Math.atan2(my - o.y, mx - o.x) / RAD)), d = Math.max(20, +Math.hypot(mx - o.x, my - o.y).toFixed(1));
+      if (f.broken) {                                   // cada vértice é independente: só ele muda
+        const i = +handle.slice(1), pts = f.pts.map((v) => ({ ...v })), old = pts[i];
+        pts[i] = { a: ang, l: d };
+        if (!validPts(pts)) pts[i] = { a: old.a, l: d };   // ângulo inválido (cruzaria o vizinho): só o comprimento muda
+        f.pts = pts; f.a1 = pts[0].a; f.a2 = pts[pts.length - 1].a;
+      } else {
+        if (handle === 'e1') { const ns = normDeg(f.a2 - ang) || 360; if (ns >= 3 && ns <= 357) f.a1 = ang; }
+        else if (handle === 'e2') { const ns = normDeg(ang - f.a1) || 360; if (ns >= 3 && ns <= 357) f.a2 = ang; }
+        else { const delta = ang - (f.a1 + fovSpan(f) / 2); f.a1 = normDeg(f.a1 + delta); f.a2 = normDeg(f.a2 + delta); }
+        f.len = d;
+      }
       o.fov = f; live([{ a: 'set', o }]);
     },
     up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
+  };
+}
+
+// ---------- obstáculos de visão (k:'block') ----------
+function drawBlock(o, ghost) {
+  const sel = S.sel.has(o.id);
+  ctx.save(); ctx.globalAlpha = ghost ? 0.7 : 1; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (o.shape === 'rect') {
+    const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
+    ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(x, y, w, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = 'rgba(242,184,75,.45)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); for (let k = -h; k < w; k += 9) { ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); } ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = '#f2b84b'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.strokeRect(x - 4, y - 4, w + 8, h + 8); ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + w, y + h, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+  } else {
+    const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), tw = Math.max(4, 5 * view.s);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.lineWidth = tw + 3; ctx.strokeStyle = '#f2b84b'; ctx.stroke(); ctx.lineWidth = tw; ctx.strokeStyle = 'rgba(20,20,20,.92)'; ctx.stroke();
+    if (sel) for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+function blockAction(p) {
+  const a = toMap(p.x, p.y); let b = a; const shape = S.blockShape || 'wall';
+  const mk = () => shape === 'rect'
+    ? { id: 'p', k: 'block', shape, x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]), color: '#f2b84b' }
+    : { id: 'p', k: 'block', shape, x: a[0], y: a[1], x2: b[0], y2: b[1], color: '#f2b84b' };
+  const r1 = (v) => +v.toFixed(1);
+  return {
+    move(q) { b = toMap(q.x, q.y); preview = { k: 'block', o: mk() }; redraw(); },
+    up(q) {
+      preview = null; if (Math.hypot(q.x - p.x, q.y - p.y) < 8) return;
+      const o = mk(), out = { ...o, id: uid() };
+      for (const k of ['x', 'y', 'w', 'h', 'x2', 'y2']) if (out[k] !== undefined) out[k] = r1(out[k]);
+      commit([{ a: 'set', o: out }]);
+    },
   };
 }
 
@@ -393,6 +518,7 @@ function drawText(o) {
 function drawPreview(p) {
   if (p.k === 'line') drawLine(p.o, true);
   else if (p.k === 'area') drawArea(p.o, true);
+  else if (p.k === 'block') drawBlock(p.o, true);
   else if (p.k === 'call') drawCall(p.o, true);
   else if (p.k === 'mark') drawMark(p.o, true);
   else if (p.k === 'unit') {
@@ -423,6 +549,12 @@ function hitObj(o, sx, sy, tol) {
     if (o.type === 'air') { const [ax, ay] = toScreen(o.x, o.y), [bx, by] = toScreen(o.x2, o.y2); return distSeg(sx, sy, ax, ay, bx, by) <= Math.max(14, (o.w || 20) * view.s / 2); }
     const [x, y] = toScreen(o.x, o.y), d = Math.hypot(sx - x, sy - y), r = Math.max(16, (o.r || ARTY_R) * view.s); return d <= r + 6;
   }
+  if (o.k === 'block') {
+    if (o.shape !== 'rect') { const [ax, ay] = toScreen(o.x, o.y), [bx, by] = toScreen(o.x2, o.y2); return distSeg(sx, sy, ax, ay, bx, by) <= tol + 4; }
+    const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
+    const inside = sx >= x - tol && sx <= x + w + tol && sy >= y - tol && sy <= y + h + tol, inner = sx > x + tol && sx < x + w - tol && sy > y + tol && sy < y + h - tol;
+    return inside && (!inner || (w < 40 && h < 40));
+  }
   if (o.k === 'area' && o.shape === 'rect') {
     const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
     const inside = sx >= x - tol && sx <= x + w + tol && sy >= y - tol && sy <= y + h + tol, inner = sx > x + tol && sx < x + w - tol && sy > y + tol && sy < y + h - tol;
@@ -432,7 +564,7 @@ function hitObj(o, sx, sy, tol) {
   return false;
 }
 export function hitTest(sx, sy, tol = 9) {
-  const pr = { unit: 0, mark: 0.5, call: 1, text: 2, line: 3, area: 4 };
+  const pr = { unit: 0, mark: 0.5, call: 1, text: 2, line: 3, block: 3.5, area: 4 };
   const list = [...S.objects.values()].sort((a, b) => pr[a.k] - pr[b.k] || b.rev - a.rev);
   return list.find((o) => hitObj(o, sx, sy, tol)) || null;
 }
@@ -546,6 +678,7 @@ function begin(e, p, forcePan) {
     case 'arrow': return lineAction(p, true);
     case 'circle': return circleAction(p);
     case 'rect': return rectAction(p);
+    case 'block': return blockAction(p);
     case 'text': return textAction(p);
     case 'erase': return eraseAction(p);
   }
@@ -555,7 +688,19 @@ function begin(e, p, forcePan) {
 function selectAction(e, p) {
   // alça de redimensionar círculo
   const sel1 = S.sel.size === 1 ? S.objects.get([...S.sel][0]) : null;
-  if (sel1 && sel1.k === 'area' && sel1.shape === 'rect' && canEdit()) {
+  if (sel1 && sel1.k === 'block' && sel1.shape !== 'rect' && canEdit()) {
+    for (const [fx, fy] of [['x', 'y'], ['x2', 'y2']]) {
+      const [hx, hy] = toScreen(sel1[fx], sel1[fy]);
+      if (Math.hypot(p.x - hx, p.y - hy) < 16) {
+        const before = clone(sel1);
+        return {
+          move(q) { const [mx, my] = toMap(q.x, q.y); const o = clone(S.objects.get(before.id)); o[fx] = +mx.toFixed(1); o[fy] = +my.toFixed(1); live([{ a: 'set', o }]); },
+          up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
+        };
+      }
+    }
+  }
+  if (sel1 && (sel1.k === 'area' || sel1.k === 'block') && sel1.shape === 'rect' && canEdit()) {
     const [x, y] = toScreen(sel1.x + sel1.w, sel1.y + sel1.h);
     if (Math.hypot(p.x - x, p.y - y) < 16) {
       const before = clone(sel1);

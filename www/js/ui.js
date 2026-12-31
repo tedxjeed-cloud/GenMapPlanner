@@ -1,7 +1,7 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { defaultFov, setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { defaultFov, fovToBroken, fovToCone, fovRotate, fovMid, fovAddPoint, fovRemovePoint, setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
@@ -97,7 +97,7 @@ $('#btnOpenMap').onclick = async () => {
 };
 
 // ---------- ferramentas ----------
-const TOOL_KEYS = { r: 'rect', c: 'mark', f: 'mark', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
+const TOOL_KEYS = { b: 'block', r: 'rect', c: 'mark', f: 'mark', v: 'select', h: 'pan', u: 'unit', p: 'draw', l: 'line', a: 'arrow', o: 'circle', t: 'text', e: 'erase', g: 'ping' };
 $('#nextLabel').value = S.nextLabel = store.get('nextLabel', '');
 $('#nextLabel').oninput = (e) => { S.nextLabel = e.target.value; store.set('nextLabel', S.nextLabel); };
 hooks.onUnitPlaced = () => {
@@ -131,6 +131,7 @@ function toolHintText(t) {
   if (t === 'call') return S.callType === 'air' ? 'Rajada aérea: arraste da entrada até o fim' : 'Artilharia: toque no alvo (arraste = raio)';
   if (t === 'unit') return 'Toque no mapa para colocar (arraste = direção)';
   if (t === 'pan') return 'Arraste para mover o mapa';
+  if (t === 'block') return (S.blockShape === 'rect' ? 'Obstáculo: arraste uma área' : 'Obstáculo: arraste uma parede') + ' — bloqueia o campo de visão dos cones';
   return '';
 }
 function setTool(t) {
@@ -140,6 +141,10 @@ function setTool(t) {
   const h = toolHintText(t); $('#toolHint').hidden = !h; $('#toolHint').textContent = h;
   buildOrders(); updateRO(); closeCtx();
 }
+S.blockShape = store.get('blockshape', 'wall');
+const syncBS = () => $$('[data-bs]').forEach((b) => b.classList.toggle('on', b.dataset.bs === S.blockShape));
+$$('[data-bs]').forEach((b) => (b.onclick = () => { S.blockShape = b.dataset.bs; store.set('blockshape', S.blockShape); syncBS(); setTool('block'); }));
+syncBS();
 $$('#tools button').forEach((b) => (b.onclick = () => {
   const t = b.dataset.tool;
   if (t === 'mark') { if (S.tool !== 'mark' && S.tool !== 'call') showTab('orders'); setTool('mark'); return; }
@@ -315,8 +320,11 @@ function renderInspector(force) {
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="fovOn" ${o.fov ? 'checked' : ''}> campo de visão (cone)</label></div>
       ${o.fov ? `<div class="row"><label>Opacidade<input type="range" id="fovOp" min="0.05" max="0.7" step="0.05" value="${o.fov.op ?? 0.25}"></label></div>
-      <div class="row"><label>Alcance<input type="range" id="fovLen" min="20" max="700" step="5" value="${Math.round(o.fov.len)}"></label><label>Abertura<input type="range" id="fovSpan" min="5" max="340" step="1" value="${Math.round(((o.fov.a2 - o.fov.a1) % 360 + 360) % 360 || 360)}"></label></div>
-      <p class="hint">Com a unidade selecionada, arraste as bolinhas brancas: as duas pontas ajustam cada lado, a do meio gira o cone.</p>` : ''}
+      <div class="row"><label>Direção do cone<input type="range" id="fovDir" min="0" max="359" step="1" value="${Math.round(fovMid(o.fov) + 90) % 360}"></label></div>
+      ${o.fov.broken ? `<div class="row"><button id="fovAdd">＋ ponto</button><button id="fovDel">− ponto</button></div>` : `<div class="row"><label>Alcance<input type="range" id="fovLen" min="20" max="700" step="5" value="${Math.round(o.fov.len)}"></label><label>Abertura<input type="range" id="fovSpan" min="5" max="340" step="1" value="${Math.round(((o.fov.a2 - o.fov.a1) % 360 + 360) % 360 || 360)}"></label></div>`}
+      <div class="row"><label class="chk"><input type="checkbox" id="fovBroken" ${o.fov.broken ? 'checked' : ''}> LoS quebrado (cada ponta/ponto independente)</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="fovOcc" ${o.fov.occl === false ? '' : 'checked'}> bloqueado por obstáculos</label></div>
+      <p class="hint">Com a unidade selecionada, arraste as bolinhas brancas. ${o.fov.broken ? 'No LoS quebrado cada ponto é livre (use ＋/− para pôr ou tirar pontos).' : 'As pontas ajustam cada lado; a do meio gira o cone.'}</p>` : ''}
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
     } else if (o.k === 'call' || o.k === 'mark') {
       const call = o.k === 'call', def = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], n = now(), left = Math.max(0, endTime(o) - n);
@@ -324,6 +332,8 @@ function renderInspector(force) {
       h += `<p><b style="color:${def.color || '#fff'}">${esc(call ? def.name : def.name)}</b> · ${gridRef(o.x, o.y)}<br><small class="hint">por ${esc(o.by_name || '—')} · ${st}</small></p>`;
       if (call) h += `<label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>`;
       h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="primary">📡 Atender: chamar agora</button>' : ''}<button id="cDel" class="danger">Remover</button></div>`;
+    } else if (o.k === 'block') {
+      h += `<p class="hint">Obstáculo de visão (${o.shape === 'rect' ? 'bloco' : 'parede'}): bloqueia o campo de visão dos cones que tiverem “bloqueado por obstáculos” ligado. Arraste a alça branca para ajustar ${o.shape === 'rect' ? 'o tamanho' : 'as pontas'}.</p>`;
     } else if (o.k === 'text') {
       h += `<label class="field">Texto<textarea data-f="text" rows="2">${esc(o.text)}</textarea></label><div class="row"><label>Tamanho<input type="range" data-f="size" min="10" max="48" step="1" value="${o.size || 16}"></label></div>`;
     } else if (o.k === 'line') {
@@ -350,6 +360,12 @@ function renderInspector(force) {
   const fovEdit = (fn, final) => { const cur = S.objects.get(objs[0].id); if (!cur || !cur.fov) return; editField(cur.id, { fov: fn({ ...cur.fov }) }, final); };
   const fovOn = $('#fovOn', el);
   if (fovOn) fovOn.onchange = () => { editField(objs[0].id, { fov: fovOn.checked ? defaultFov(objs[0], store.get('fovop', 0.25)) : null }, true); renderInspector(true); };
+  const fBr = $('#fovBroken', el), fOcc = $('#fovOcc', el), fDir = $('#fovDir', el);
+  if (fBr) fBr.onchange = () => { fovEdit((f) => (fBr.checked ? fovToBroken(f) : fovToCone(f)), true); renderInspector(true); };
+  if (fOcc) fOcc.onchange = () => fovEdit((f) => ({ ...f, occl: fOcc.checked }), true);
+  if (fDir) { fDir.oninput = () => fovEdit((f) => fovRotate(f, (+fDir.value - 90) - fovMid(f)), false); fDir.onchange = () => fovEdit((f) => f, true); }
+  if ($('#fovAdd', el)) $('#fovAdd', el).onclick = () => fovEdit((f) => fovAddPoint(f), true);
+  if ($('#fovDel', el)) $('#fovDel', el).onclick = () => fovEdit((f) => fovRemovePoint(f), true);
   const fOp = $('#fovOp', el), fLen = $('#fovLen', el), fSpan = $('#fovSpan', el);
   if (fOp) { fOp.oninput = () => { store.set('fovop', +fOp.value); fovEdit((f) => ({ ...f, op: +fOp.value }), false); }; fOp.onchange = () => fovEdit((f) => f, true); }
   if (fLen) { fLen.oninput = () => fovEdit((f) => ({ ...f, len: +fLen.value }), false); fLen.onchange = () => fovEdit((f) => f, true); }
@@ -374,7 +390,7 @@ function duplicateSelection() {
   const ids = [];
   const ops = selObjs().map((o) => {
     const c = clone(o); c.id = uid(); ids.push(c.id);
-    if (c.k === 'line') c.pts = c.pts.map((p) => [p[0] + 25, p[1] + 25]); else { c.x += 25; c.y += 25; }
+    if (c.k === 'line') c.pts = c.pts.map((p) => [p[0] + 25, p[1] + 25]); else { c.x += 25; c.y += 25; if (c.x2 !== undefined) { c.x2 += 25; c.y2 += 25; } }
     return { a: 'set', o: c };
   });
   commit(ops); S.sel = new Set(ids); redraw(); renderInspector(true);
