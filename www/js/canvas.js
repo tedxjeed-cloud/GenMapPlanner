@@ -92,9 +92,11 @@ function draw() {
   if (S.grid && mapSrc) drawGrid();
   const objs = [...S.objects.values()].sort((a, b) => a.rev - b.rev);
   for (const o of objs) if (o.k === 'area') drawArea(o);
+  for (const o of objs) if (o.k === 'unit' && o.fov) drawFov(o);
   for (const o of objs) if (o.k === 'line') drawLine(o);
   for (const o of objs) if (o.k === 'text') drawText(o);
   for (const o of objs) if (o.k === 'unit') drawUnit(o);
+  if (S.sel.size === 1 && canEdit()) { const u = S.objects.get([...S.sel][0]); if (u && u.k === 'unit' && u.fov) drawFovHandles(u); }
   for (const o of objs) if (o.k === 'call') drawCall(o);
   for (const o of objs) if (o.k === 'mark') drawMark(o);
   if (preview) drawPreview(preview);
@@ -228,6 +230,60 @@ function drawMark(o, ghost) {
   label(def.short + ' ' + (ghost ? '' : fmtAge(left)), x, y + R + fs + 2, fs, '#fff', 'center');
   if (def.group === 'order' && o.by_name && !ghost) label(o.by_name, x, y + R + fs * 2 + 3, fs - 1, '#ffd54a', 'center');
   ctx.restore();
+}
+
+// ---------- campo de visão (cone) ----------
+// unit.fov = { a1, a2, len, op }: bordas em graus (0° = leste, horário, igual ao mapa), alcance em px do mapa, opacidade 0..1
+const normDeg = (d) => ((d % 360) + 360) % 360;
+const fovSpan = (f) => normDeg(f.a2 - f.a1) || 360;
+export function defaultFov(o, op = 0.25) {
+  const dir = o.rot !== null && o.rot !== undefined ? o.rot - 90 : -90;   // direção da unidade (0° = norte) ou para cima
+  return { a1: normDeg(dir - 30), a2: normDeg(dir + 30), len: 160, op };
+}
+function rgba(hex, a) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || '#ffffff') || [0, 'ff', 'ff', 'ff'];
+  return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
+}
+function fovGeom(o) {
+  const [x, y] = toScreen(o.x, o.y), f = o.fov, r = f.len * view.s, sp = fovSpan(f);
+  const at = (deg) => [x + Math.cos((deg * Math.PI) / 180) * r, y + Math.sin((deg * Math.PI) / 180) * r];
+  return { x, y, r, sp, e1: at(f.a1), e2: at(f.a1 + sp), mid: at(f.a1 + sp / 2) };
+}
+function drawFov(o) {
+  const f = o.fov, g = fovGeom(o), a1 = (f.a1 * Math.PI) / 180, a2 = a1 + (g.sp * Math.PI) / 180, op = Math.max(0.03, Math.min(0.8, f.op ?? 0.25));
+  ctx.save();
+  const grd = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, g.r);
+  grd.addColorStop(0, rgba(o.color, op)); grd.addColorStop(1, rgba(o.color, op * 0.55));
+  ctx.beginPath(); if (g.sp < 359.5) ctx.moveTo(g.x, g.y); ctx.arc(g.x, g.y, g.r, a1, a2); if (g.sp < 359.5) ctx.closePath();
+  ctx.fillStyle = grd; ctx.fill();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = rgba(o.color, 0.9); ctx.stroke();
+  ctx.restore();
+}
+function drawFovHandles(o) {
+  const g = fovGeom(o);
+  ctx.save(); ctx.lineWidth = 2; ctx.strokeStyle = '#0d1117'; ctx.fillStyle = '#fff';
+  for (const [pt, rr] of [[g.e1, 7], [g.e2, 7], [g.mid, 5]]) { ctx.beginPath(); ctx.arc(pt[0], pt[1], rr, 0, 7); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+function fovHandleAt(o, p) {
+  const g = fovGeom(o);
+  for (const [n, pt] of [['e1', g.e1], ['e2', g.e2], ['mid', g.mid]]) if (Math.hypot(p.x - pt[0], p.y - pt[1]) < 18) return n;
+  return null;
+}
+function fovDrag(before, handle) {
+  return {
+    move(q) {
+      const [mx, my] = toMap(q.x, q.y), o = clone(S.objects.get(before.id)), f = { ...o.fov };
+      const ang = (Math.atan2(my - o.y, mx - o.x) * 180) / Math.PI, d = Math.hypot(mx - o.x, my - o.y);
+      if (handle === 'e1') { const ns = normDeg(f.a2 - ang) || 360; if (ns >= 3 && ns <= 357) f.a1 = normDeg(ang); }
+      else if (handle === 'e2') { const ns = normDeg(ang - f.a1) || 360; if (ns >= 3 && ns <= 357) f.a2 = normDeg(ang); }
+      else { const delta = ang - (f.a1 + fovSpan(f) / 2); f.a1 = normDeg(f.a1 + delta); f.a2 = normDeg(f.a2 + delta); }
+      f.len = Math.max(20, +d.toFixed(1));
+      o.fov = f; live([{ a: 'set', o }]);
+    },
+    up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
+  };
 }
 
 function drawUnit(o) {
@@ -518,6 +574,10 @@ function selectAction(e, p) {
         up() { const after = clone(S.objects.get(before.id)); pushUndo([{ a: 'set', o: after }], [{ a: 'set', o: before }]); },
       };
     }
+  }
+  if (sel1 && sel1.k === 'unit' && sel1.fov && canEdit()) {
+    const h = fovHandleAt(sel1, p);
+    if (h) return fovDrag(clone(sel1), h);
   }
   const hit = hitTest(p.x, p.y);
   if (!hit) {

@@ -1,7 +1,7 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { defaultFov, setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
@@ -166,6 +166,7 @@ hooks.onContext = (sx, sy, mx, my, hit) => {
   head('Quadrante ' + gridRef(mx, my));
   if (hit) {
     head('Objeto selecionado');
+    if (hit.k === 'unit' && canEdit()) add(ctxBtn('', hit.fov ? 'Desligar campo de visão' : 'Ligar campo de visão', () => { S.sel = new Set([hit.id]); editField(hit.id, { fov: hit.fov ? null : defaultFov(hit, store.get('fovop', 0.25)) }, true); redraw(); renderInspector(true); }));
     add(ctxBtn('', 'Editar', () => { S.sel = new Set([hit.id]); redraw(); renderInspector(true); showTab('obj'); }));
     if (canEdit() || hit.k === 'call' || hit.k === 'mark') add(ctxBtn('', 'Excluir', () => { commit([{ a: 'del', id: hit.id }]); S.sel.delete(hit.id); renderInspector(true); }));
     c.appendChild(document.createElement('hr'));
@@ -312,6 +313,10 @@ function renderInspector(force) {
       <datalist id="plist">${players.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
       <div class="row"><label>Tamanho<span class="inline"><input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"><input type="number" data-f="size" min="0.05" max="5" step="0.05" value="${+(o.size || 1).toFixed(2)}" style="width:72px"></span></label></div>
       <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="fovOn" ${o.fov ? 'checked' : ''}> campo de visão (cone)</label></div>
+      ${o.fov ? `<div class="row"><label>Opacidade<input type="range" id="fovOp" min="0.05" max="0.7" step="0.05" value="${o.fov.op ?? 0.25}"></label></div>
+      <div class="row"><label>Alcance<input type="range" id="fovLen" min="20" max="700" step="5" value="${Math.round(o.fov.len)}"></label><label>Abertura<input type="range" id="fovSpan" min="5" max="340" step="1" value="${Math.round(((o.fov.a2 - o.fov.a1) % 360 + 360) % 360 || 360)}"></label></div>
+      <p class="hint">Com a unidade selecionada, arraste as bolinhas brancas: as duas pontas ajustam cada lado, a do meio gira o cone.</p>` : ''}
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
     } else if (o.k === 'call' || o.k === 'mark') {
       const call = o.k === 'call', def = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], n = now(), left = Math.max(0, endTime(o) - n);
@@ -341,6 +346,13 @@ function renderInspector(force) {
     inp.addEventListener('input', () => { sync(); editField(id, { [f]: val() }, inp.type === 'checkbox'); });
     inp.addEventListener('change', () => editField(id, { [f]: val() }, true));
   });
+  const fovEdit = (fn, final) => { const cur = S.objects.get(objs[0].id); if (!cur || !cur.fov) return; editField(cur.id, { fov: fn({ ...cur.fov }) }, final); };
+  const fovOn = $('#fovOn', el);
+  if (fovOn) fovOn.onchange = () => { editField(objs[0].id, { fov: fovOn.checked ? defaultFov(objs[0], store.get('fovop', 0.25)) : null }, true); renderInspector(true); };
+  const fOp = $('#fovOp', el), fLen = $('#fovLen', el), fSpan = $('#fovSpan', el);
+  if (fOp) { fOp.oninput = () => { store.set('fovop', +fOp.value); fovEdit((f) => ({ ...f, op: +fOp.value }), false); }; fOp.onchange = () => fovEdit((f) => f, true); }
+  if (fLen) { fLen.oninput = () => fovEdit((f) => ({ ...f, len: +fLen.value }), false); fLen.onchange = () => fovEdit((f) => f, true); }
+  if (fSpan) { fSpan.oninput = () => fovEdit((f) => { const sp = ((f.a2 - f.a1) % 360 + 360) % 360 || 360, mid = f.a1 + sp / 2, ns = +fSpan.value; return { ...f, a1: (((mid - ns / 2) % 360) + 360) % 360, a2: (((mid + ns / 2) % 360) + 360) % 360 }; }, false); fSpan.onchange = () => fovEdit((f) => f, true); }
   const rot = $('#rotOn', el);
   if (rot) rot.onchange = () => { const r = $('[data-f=rot]', el); r.disabled = !rot.checked; editField(objs[0].id, { rot: rot.checked ? +r.value : null }, true); };
   $$('#inspIcons .ib', el).forEach((b) => (b.onclick = () => { editField(objs[0].id, { icon: b.dataset.i }, true); renderInspector(true); }));
