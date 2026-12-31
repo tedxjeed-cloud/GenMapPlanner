@@ -34,7 +34,7 @@ npm install
 # Android (precisa JDK 21, Android SDK e Node >= 24)
 npx cap sync android && cd android && ./gradlew assembleDebug
 #   -> android/app/build/outputs/apk/debug/app-debug.apk
-# Windows (gera dist/MapGenPlanner-v1.4.0-win32-x64.zip; roda em Linux/Mac/Win)
+# Windows (gera dist/MapGenPlanner-v1.5.0-win32-x64.zip; roda em Linux/Mac/Win)
 tools/build-desktop.sh win32
 # Servidor / versão web
 npm start
@@ -74,3 +74,6 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 
 ## v1.4
 - Campo de visão: LoS quebrado e obstáculos (parede/bloco) que bloqueiam a visão. O tamanho dos ícones segue o último posicionado/editado.
+
+## v1.5
+- Obstáculos de visão editáveis: espessura e opacidade (0 = invisível, continua bloqueando).
