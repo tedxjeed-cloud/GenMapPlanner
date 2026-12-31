@@ -333,7 +333,9 @@ function renderInspector(force) {
       if (call) h += `<label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>`;
       h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="primary">📡 Atender: chamar agora</button>' : ''}<button id="cDel" class="danger">Remover</button></div>`;
     } else if (o.k === 'block') {
-      h += `<p class="hint">Obstáculo de visão (${o.shape === 'rect' ? 'bloco' : 'parede'}): bloqueia o campo de visão dos cones que tiverem “bloqueado por obstáculos” ligado. Arraste a alça branca para ajustar ${o.shape === 'rect' ? 'o tamanho' : 'as pontas'}.</p>`;
+      h += `<p class="hint">Obstáculo de visão (${o.shape === 'rect' ? 'bloco' : 'parede'}): bloqueia o campo de visão dos cones que tiverem “bloqueado por obstáculos” ligado. Arraste a alça branca para ajustar ${o.shape === 'rect' ? 'o tamanho' : 'as pontas'}.</p>
+      <div class="row"><label>Espessura ${o.shape === 'rect' ? 'da borda' : 'da parede'}<span class="inline"><input type="range" data-f="th" min="0.5" max="24" step="0.5" value="${o.th ?? (o.shape === 'rect' ? 2 : 5)}"><input type="number" data-f="th" min="0.5" max="60" step="0.5" value="${o.th ?? (o.shape === 'rect' ? 2 : 5)}" style="width:68px"></span></label></div>
+      <div class="row"><label>Opacidade (0 = invisível, mas continua bloqueando)<input type="range" data-f="op" min="0" max="1" step="0.05" value="${o.op ?? 1}"></label></div>`;
     } else if (o.k === 'text') {
       h += `<label class="field">Texto<textarea data-f="text" rows="2">${esc(o.text)}</textarea></label><div class="row"><label>Tamanho<input type="range" data-f="size" min="10" max="48" step="1" value="${o.size || 16}"></label></div>`;
     } else if (o.k === 'line') {

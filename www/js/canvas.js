@@ -377,20 +377,26 @@ function fovDrag(before, handle) {
 
 // ---------- obstáculos de visão (k:'block') ----------
 function drawBlock(o, ghost) {
-  const sel = S.sel.has(o.id);
-  ctx.save(); ctx.globalAlpha = ghost ? 0.7 : 1; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const sel = S.sel.has(o.id), op = Math.max(0, Math.min(1, o.op ?? 1)), th = Math.max(0.5, o.th ?? (o.shape === 'rect' ? 2 : 5));
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.globalAlpha = (ghost ? 0.7 : 1) * op;           // op = 0 → invisível (continua bloqueando a visão)
   if (o.shape === 'rect') {
-    const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s;
+    const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s, lw = Math.max(1, th * (o.th ? view.s : 1));
     ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(x, y, w, h);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = 'rgba(242,184,75,.45)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); for (let k = -h; k < w; k += 9) { ctx.moveTo(x + k, y + h); ctx.lineTo(x + k + h, y); } ctx.stroke(); ctx.restore();
-    ctx.strokeStyle = '#f2b84b'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
-    if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.strokeRect(x - 4, y - 4, w + 8, h + 8); ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.beginPath(); ctx.arc(x + w, y + h, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.strokeStyle = '#f2b84b'; ctx.lineWidth = lw; ctx.strokeRect(x, y, w, h);
+    ctx.globalAlpha = ghost ? 0.7 : 1;
+    if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 5]); ctx.strokeRect(x - 4, y - 4, w + 8, h + 8); ctx.setLineDash([]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + w, y + h, 7, 0, 7); ctx.fill(); ctx.stroke(); }
   } else {
-    const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), tw = Math.max(4, 5 * view.s);
+    const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), tw = Math.max(1, th * view.s);
     ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-    ctx.lineWidth = tw + 3; ctx.strokeStyle = '#f2b84b'; ctx.stroke(); ctx.lineWidth = tw; ctx.strokeStyle = 'rgba(20,20,20,.92)'; ctx.stroke();
-    if (sel) for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.lineWidth = tw + Math.min(3, 1 + tw * 0.25); ctx.strokeStyle = '#f2b84b'; ctx.stroke(); ctx.lineWidth = tw; ctx.strokeStyle = 'rgba(20,20,20,.92)'; ctx.stroke();
+    ctx.globalAlpha = ghost ? 0.7 : 1;
+    if (sel) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+    }
   }
   ctx.restore();
 }
