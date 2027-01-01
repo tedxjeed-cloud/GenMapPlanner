@@ -4,7 +4,7 @@
 - Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica parte que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
 - Criado pra ser utilizado pelo grupo Frelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
 
-Planejador de estratégia sobre mapas, especificamente pretendido pra usar no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
+Planejador de estratégia sobre mapas, especificamente pretendido pra ser utilizado no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
 
 ## Recursos
 - **Mapas**: 2 mapas embutidos (`www/maps/`) + abrir qualquer imagem do dispositivo.
