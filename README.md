@@ -1,7 +1,7 @@
 # General's Map Planner
 
 ## Aviso
-- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica linha que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
+- Foi criado inteiramente com Claude Sonnet 5.5, eu apenas dei as ideias, testei, e pedi pra ele corrigir/melhorar(inclusive essa é a unica parte que eu escrevi em todo este texto), se você é contra IA's, este Programa não é feito pra você.
 - Criado pra ser utilizado pelo grupo Freelimo no Cold War(Roblox), mas se chegar até outras pessoas/grupos eu tô cagando sinceramente.
 
 Planejador de estratégia sobre mapas, especificamente pretendido pra usar no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
