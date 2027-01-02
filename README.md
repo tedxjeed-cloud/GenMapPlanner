@@ -7,8 +7,8 @@
 Planejador de estratégia sobre mapas, especificamente pretendido pra ser utilizado no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
 
 ## Recursos
-- **Mapas**: 7 mapas do Cold War embutidos (Fulda Gap, Khokhlovka, Morslingen, Valley View, Vavidas, Wukong Delta e ZTS Rudna; Fulda Gap, Vavidas e ZTS Rudna também em "Upscale ESRGAN") + abrir qualquer imagem do dispositivo.
-- **Upscale / resolução**: 1× a 8× (ampliação em passos + nitidez opcional), alterável a qualquer momento. As marcações usam coordenadas do mapa original, então mudar a resolução nunca desloca nada. Zoom até 24× e arrastar com mouse/toque (pinça no celular).
+- **Mapas**: 7 mapas do Cold War embutidos em alta resolução (Fulda Gap, Khokhlovka, Morslingen, Valley View, Vavidas, Wukong Delta e ZTS Rudna) + abrir qualquer imagem do dispositivo. Imagens dos mapas: [Cold War For Dummies](https://coldwar-fordummies.com/maps).
+- **Upscale / resolução**: 1× (padrão) a 8× (ampliação em passos + nitidez opcional), alterável a qualquer momento. As marcações usam coordenadas do mapa original, então mudar a resolução nunca desloca nada. Zoom até 24× e arrastar com mouse/toque (pinça no celular).
 - **Campo de visão (cone)** opcional por unidade (aba **Editar** ou botão direito → *Ligar campo de visão*): para recon, alcance de MG etc. É translúcido (slider de opacidade), tem alcance e abertura ajustáveis e, com a unidade selecionada, dá para arrastar a ponta de cada lado separadamente (e a bolinha do meio gira o cone). Sincroniza com a sala; unidades sem a opção ligada não mostram nada. **LoS quebrado**: cada ponta/ponto do cone é independente (dá para pôr/tirar pontos). **Obstáculos** (**Desenhar → Obstáculo**: parede ou bloco) bloqueiam a visão dos cones que tiverem “bloqueado por obstáculos” ligado.
 - **Símbolos militares no padrão APP-6 (NATO)**: fuzileiro, TL/SL/PL, comandante, AT, MG, AR, granadeiro, DM, sniper, recon, rádio (RTO), médico, engenheiro, suprimentos, tanque, blindado, caminhão, veículo leve, ponto de encontro, objetivo, CP, perigo/IED. 8 cores (vermelho = inimigo, losango).
 - Cada unidade tem **nome (rótulo)** — defina em "Nome e tamanho dos próximos" antes de colocar (numera sozinho: Alpha-1, Alpha-2…) ou edite depois na aba **Editar**; dá para ocultar os nomes no mapa. Também: **rótulo, jogador responsável, direção e observações**. A lista **No mapa** (aba Editar) mostra tudo; "Só as minhas posições" mostra onde *você* deve ficar (suas unidades ganham uma marca amarela no mapa).
@@ -34,7 +34,7 @@ npm install
 # Android (precisa JDK 21, Android SDK e Node >= 24)
 npx cap sync android && cd android && ./gradlew assembleDebug
 #   -> android/app/build/outputs/apk/debug/app-debug.apk
-# Windows (gera dist/MapGenPlanner-v2.0.2-win32-x64.zip; roda em Linux/Mac/Win)
+# Windows (gera dist/MapGenPlanner-v2.0.3-win32-x64.zip; roda em Linux/Mac/Win)
 tools/build-desktop.sh win32
 # Servidor / versão web
 npm start
@@ -88,3 +88,7 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 - Mapas do Cold War incluídos: Fulda Gap, Morslingen, Vavidas, Wukong Delta e ZTS Rudna. Fulda Gap, Vavidas e ZTS Rudna também em "Upscale ESRGAN".
 - Khokhlovka e Valley View com imagens novas, mais nítidas, no mesmo enquadramento (planos salvos continuam no lugar). As versões upscale antigas dos dois saíram.
 - A simulação de batalha da 2.0.1 está desligada nesta versão.
+
+## v2.0.3
+- Os 7 mapas em resolução total (até 3297×2703 px), no mesmo enquadramento: planos salvos continuam no lugar. As versões "Upscale ESRGAN" saíram, por terem menos resolução que os originais.
+- A resolução padrão passou a 1×, mais leve no celular.

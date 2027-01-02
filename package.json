@@ -1,6 +1,6 @@
 {
   "name": "mapgen-planner",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "private": true,
   "description": "Planejador de estratégia tática sobre mapas de jogos, com sincronização em tempo real (Android/Windows/Web)",
   "scripts": {

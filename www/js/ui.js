@@ -18,7 +18,8 @@ const store = { get: (k, d) => { try { const v = localStorage.getItem('mgp.' + k
 S.me.id = store.get('id', null) || (crypto.randomUUID ? crypto.randomUUID() : uid() + uid());
 store.set('id', S.me.id);
 S.me.name = store.get('name', '');
-const prefs = { res: store.get('res', '2'), sharp: store.get('sharp', true) };
+// 1× por padrão: os mapas embutidos já são maiores que a tela; ampliar só gasta memória (dá para mudar em Mapa → Resolução)
+const prefs = { res: store.get('res', '1'), sharp: store.get('sharp', true) };
 S.color = store.get('color', COLORS[0].c);
 S.grid = store.get('grid', false);
 S.opts.size = store.get('usize', 0.35);

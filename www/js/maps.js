@@ -8,19 +8,16 @@ const mapa = (id, file, name, lw, lh, grid) => ({ id, name, src: `maps/${file}.w
 
 export const BUNDLED = [
   mapa('fulda', 'fulda-gap', 'Fulda Gap', 610, 1200),
-  mapa('fuldae', 'fulda-gap-esrgan', 'Fulda Gap (Upscale ESRGAN)', 610, 1200),
   mapa('mapa1', 'mapa1', 'Khokhlovka', 1183, 786, KHO),
   mapa('morslingen', 'morslingen', 'Morslingen', 1200, 1154),
   mapa('mapa2', 'mapa2', 'Valley View', 932, 843, VV),
   mapa('vavidas', 'vavidas', 'Vavidas', 782, 1200),
-  mapa('vavidase', 'vavidas-esrgan', 'Vavidas (Upscale ESRGAN)', 782, 1200),
   mapa('wukong', 'wukong-delta', 'Wukong Delta', 1200, 983),
   mapa('rudna', 'zts-rudna', 'ZTS Rudna', 910, 1200),
-  mapa('rudnae', 'zts-rudna-esrgan', 'ZTS Rudna (Upscale ESRGAN)', 910, 1200),
 ];
 export const DEFAULT_MAP = 'mapa1';
 // variantes retiradas: planos e salas antigos abrem na versão atual do mesmo mapa
-export const MAP_ALIAS = { mapa1e: 'mapa1', mapa1e8: 'mapa1', mapa2e: 'mapa2', mapa2e8: 'mapa2' };
+export const MAP_ALIAS = { mapa1e: 'mapa1', mapa1e8: 'mapa1', mapa2e: 'mapa2', mapa2e8: 'mapa2', fuldae: 'fulda', vavidase: 'vavidas', rudnae: 'rudna' };
 const lowMem = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
 export const MAX_PIXELS = lowMem ? 64e6 : 150e6; // limite de memória do upscale
 export const MAX_SIDE = 16384;
