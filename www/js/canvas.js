@@ -1,7 +1,7 @@
 // Canvas do mapa: render, zoom/pan, ferramentas de desenho e interação por toque/mouse.
 import { S, commit, live, pushUndo, uid, canEdit, clone, on, emit, now } from './state.js';
-import { MARKS, CALLS, ARTY_R, TTL, endTime, isExpired, fmtAge, drawBadge } from './marks.js';
-import { iconImage, HOSTILE } from './icons.js';
+import { MARKS, CALLS, ARTY_R, TTL, endTime, isExpired, fmtAge, drawBadge, markLift } from './marks.js';
+import { iconImage, iconBox, HOSTILE } from './icons.js';
 
 let cv, ctx, dpr = 1, W = 0, H = 0;
 let mapSrc = null, mapW = 1, mapH = 1;
@@ -15,7 +15,11 @@ export const hooks = { askText: async () => null, toast: () => {}, onPing: () =>
 
 export const getView = () => view;
 export const redraw = () => { dirty = true; };
-const fitScale = () => Math.min(W / mapW, H / mapH) * 0.98;
+const PAD = 24;   // margem para a régua da grade em volta do mapa
+const fitScale = () => Math.max(0.01, Math.min((W - PAD * 2) / mapW, (H - PAD * 2) / mapH));
+const FONT = "'Archivo Variable', system-ui, Arial, sans-serif";
+const theme = { sheet: '#c2c5b2', paper: '#cdd0bf', ink: '#171a11' };
+export function setTheme(t) { Object.assign(theme, t); redraw(); }
 
 export function initCanvas(el) {
   cv = el; ctx = cv.getContext('2d');
@@ -32,11 +36,13 @@ export function initCanvas(el) {
 function resize() {
   const r = cv.parentElement.getBoundingClientRect();
   const first = W === 0;
+  const keep = !first && mapSrc ? { c: toMap(W / 2, (H - inset) / 2), k: view.s / fitScale() } : null;
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   W = Math.max(1, r.width); H = Math.max(1, r.height);
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   if (first && mapSrc) fitView();
+  if (keep) { view.s = keep.k * fitScale(); view.tx = W / 2 - keep.c[0] * view.s; view.ty = (H - inset) / 2 - keep.c[1] * view.s; hooks.onViewChange(); }
   redraw();
 }
 
@@ -45,9 +51,15 @@ export function setMapBitmap(source, w, h, keepView) {
   if (!keepView) fitView();
   redraw();
 }
+let inset = 0;   // altura (px) coberta pelo painel no celular
+export function setInset(px) {
+  const next = Math.max(0, Math.min(px, H - 80)), d = next - inset;
+  if (!d) return;
+  inset = next; view.ty -= d / 2; redraw(); hooks.onViewChange();
+}
 export function fitView() {
   view.s = fitScale();
-  view.tx = (W - mapW * view.s) / 2; view.ty = (H - mapH * view.s) / 2;
+  view.tx = (W - mapW * view.s) / 2; view.ty = (H - inset - mapH * view.s) / 2;
   redraw(); hooks.onViewChange();
 }
 export function zoomAt(f, cx = W / 2, cy = H / 2) {
@@ -58,7 +70,7 @@ export function zoomAt(f, cx = W / 2, cy = H / 2) {
 }
 export function centerOn(x, y, minScale) {
   if (minScale && view.s < minScale) view.s = minScale;
-  view.tx = W / 2 - x * view.s; view.ty = H / 2 - y * view.s; redraw(); hooks.onViewChange();
+  view.tx = W / 2 - x * view.s; view.ty = (H - inset) / 2 - y * view.s; redraw(); hooks.onViewChange();
 }
 export const toScreen = (x, y) => [x * view.s + view.tx, y * view.s + view.ty];
 export const toMap = (sx, sy) => [(sx - view.tx) / view.s, (sy - view.ty) / view.s];
@@ -82,7 +94,7 @@ function draw() {
   dirty = false;
   const now = performance.now();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#0b0e0a'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = theme.sheet; ctx.fillRect(0, 0, W, H);
   if (mapSrc) {
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.tx, dpr * view.ty);
@@ -101,6 +113,7 @@ function draw() {
   for (const o of objs) if (o.k === 'call') drawCall(o);
   for (const o of objs) if (o.k === 'mark') drawMark(o);
   if (preview) drawPreview(preview);
+  if (mapSrc) drawCollar();
   // cursores remotos
   for (const [id, c] of cursors) {
     if (now - c.t > 6000) { cursors.delete(id); continue; }
@@ -131,7 +144,7 @@ export let uiScale = 1;
 export function setUiScale(v) { uiScale = v; redraw(); }
 function label(text, x, y, size, color = '#fff', align = 'left') {
   size = Math.max(7, size * uiScale);
-  ctx.font = `700 ${size}px system-ui,Arial,sans-serif`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
+  ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
   ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.lineJoin = 'round'; ctx.strokeText(text, x, y);
   ctx.fillStyle = color; ctx.fillText(text, x, y);
 }
@@ -151,16 +164,39 @@ function drawGrid() {
   for (let i = 0; i <= cols; i++) { const mx = x0 + i * cw; if (mx < -0.5 || mx > mapW + 0.5) continue; const [x, ya] = toScreen(mx, 0), [, yb] = toScreen(0, mapH); ctx.moveTo(x, ya); ctx.lineTo(x, yb); }
   for (let j = 0; j <= rows; j++) { const my = y0 + j * ch; if (my < -0.5 || my > mapH + 0.5) continue; const [xa, y] = toScreen(0, my), [xb] = toScreen(mapW, 0); ctx.moveTo(xa, y); ctx.lineTo(xb, y); }
   ctx.stroke();
-  const fs = Math.max(10, Math.min(18, cw * view.s * 0.16));
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const ax = x0 + i * cw, ay = y0 + j * ch;
-    if (mapW - ax < cw * 0.3 || mapH - ay < ch * 0.3) continue;      // quadrante quase todo fora do mapa: sem rótulo
-    const [x, y] = toScreen(cl(ax, mapW), cl(ay, mapH));
-    label(String.fromCharCode(65 + i) + (j + 1), x + 4, y + fs + 2, fs, 'rgba(255,255,255,.85)');
+  ctx.restore();
+}
+
+// Régua da folha: letras das colunas em cima e números das linhas à esquerda, presas à borda do mapa
+// (ou à borda da tela quando o mapa está ampliado), para sempre saber em que quadrante se está olhando.
+function drawCollar() {
+  const { cols, rows, cw, ch, x0, y0 } = gridDef(), B = 20;
+  const [ml, mt] = toScreen(0, 0), [mr, mb] = toScreen(mapW, mapH);
+  const top = Math.max(mt - B, 0), left = Math.max(ml - B, 0), R = Math.min(mr, W), Bt = Math.min(mb, H);
+  const vl = Math.max(ml, left + B), vt = Math.max(mt, top + B);
+  ctx.save();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = theme.ink; ctx.strokeRect(ml, mt, mr - ml, mb - mt);
+  if (R > left && Bt > top) {
+    ctx.fillStyle = theme.paper; ctx.fillRect(left, top, R - left, B); ctx.fillRect(left, top, B, Bt - top);
+    ctx.fillStyle = theme.ink; ctx.font = `700 12px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.beginPath(); ctx.moveTo(left + B, top + B); ctx.lineTo(R, top + B); ctx.moveTo(left + B, top + B); ctx.lineTo(left + B, Bt); ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < cols; i++) {
+      const a = toScreen(x0 + i * cw, 0)[0], b = toScreen(x0 + (i + 1) * cw, 0)[0], va = Math.max(a, vl), vb = Math.min(b, R);
+      if (a >= vl && a <= R) { ctx.moveTo(a, top + 3); ctx.lineTo(a, top + B); }
+      if (vb - va >= 11) ctx.fillText(String.fromCharCode(65 + i), (va + vb) / 2, top + B / 2 + 1);
+    }
+    for (let j = 0; j < rows; j++) {
+      const a = toScreen(0, y0 + j * ch)[1], b = toScreen(0, y0 + (j + 1) * ch)[1], va = Math.max(a, vt), vb = Math.min(b, Bt);
+      if (a >= vt && a <= Bt) { ctx.moveTo(left + 3, a); ctx.lineTo(left + B, a); }
+      if (vb - va >= 13) ctx.fillText(String(j + 1), left + B / 2, (va + vb) / 2 + 1);
+    }
+    ctx.stroke();
   }
   ctx.restore();
 }
 
+export const gridInfo = () => gridDef();
 export function gridRef(x, y) {
   const { cols, rows, cw, ch, x0, y0 } = gridDef();
   const i = Math.max(0, Math.min(cols - 1, Math.floor((x - x0) / cw))), j = Math.max(0, Math.min(rows - 1, Math.floor((y - y0) / ch)));
@@ -196,8 +232,8 @@ function drawCall(o, ghost) {
     lx = x; ly = y - r - 26;
     if (!ghost && !pending) { ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * (0.3 + ph * 0.8), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
   }
-  const t1 = def.name + ' · ' + gridRef(o.x, o.y);
-  const t2 = ghost ? '' : (pending ? 'CHEGA EM ' + fmtAge(remain) : 'ATIVA · FALTAM ' + fmtAge(remain)) + (o.by_name ? ' · ' + o.by_name : '');
+  const t1 = def.name + ' ' + gridRef(o.x, o.y);
+  const t2 = ghost ? '' : (pending ? 'chega em ' + fmtAge(remain) : 'faltam ' + fmtAge(remain)) + (o.by_name ? ', ' + o.by_name : '');
   label(t1, lx, ly, 13, col, 'center'); if (t2) label(t2, lx, ly + 14, 11, '#fff', 'center');
   if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.strokeRect(lx - 80, ly - 14, 160, 32); ctx.setLineDash([]); }
   ctx.restore();
@@ -219,17 +255,13 @@ function drawMark(o, ghost) {
     ctx.beginPath(); ctx.moveTo(ex + Math.cos(a) * 3, ey + Math.sin(a) * 3); ctx.lineTo(ex - Math.cos(a - 0.5) * L, ey - Math.sin(a - 0.5) * L); ctx.lineTo(ex - Math.cos(a + 0.5) * L, ey - Math.sin(a + 0.5) * L); ctx.closePath(); ctx.stroke(); ctx.fill();
     ctx.beginPath(); ctx.arc(x0, y0, 3.5, 0, 7); ctx.fill(); ctx.stroke();
   }
-  const R = sz * 0.7 + 3;
-  if (!ghost) {
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.stroke();
-    ctx.lineWidth = 2.6; ctx.strokeStyle = def.color; ctx.beginPath(); ctx.arc(x, y, R, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2); ctx.stroke();
-    if (fresh) { const ph = (performance.now() % 900) / 900; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, R + ph * 16, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; animUntil = Math.max(animUntil, performance.now() + 100); }
-  }
-  drawBadge(ctx, o.type, x, y, sz);
-  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, y, R + 5, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
-  const fs = Math.max(9, Math.min(12, sz * 0.38 + 6));
-  label(def.short + ' ' + (ghost ? '' : fmtAge(left)), x, y + R + fs + 2, fs, '#fff', 'center');
-  if (def.group === 'order' && o.by_name && !ghost) label(o.by_name, x, y + R + fs * 2 + 3, fs - 1, '#ffd54a', 'center');
+  const lift = markLift(o.type, sz), cy = y - lift, R = sz * 0.9;
+  if (!ghost && fresh) { const ph = (performance.now() % 900) / 900; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.strokeStyle = def.color; ctx.beginPath(); ctx.arc(x, y, 4 + ph * sz * 1.6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; animUntil = Math.max(animUntil, performance.now() + 100); }
+  drawBadge(ctx, o.type, x, y, sz, frac);
+  if (sel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.arc(x, cy, R + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  const fs = Math.max(9, Math.min(12, sz * 0.38 + 6)), base = o.type.startsWith('enemy') ? y + sz * 0.66 : y;
+  label(def.short + (ghost ? '' : ' ' + fmtAge(left)), x, base + fs + 3, fs, '#fff', 'center');
+  if (def.group === 'order' && o.by_name && !ghost) label(o.by_name, x, base + fs * 2 + 4, fs - 1, '#ffd54a', 'center');
   ctx.restore();
 }
 
@@ -280,7 +312,7 @@ function rgba(hex, a) {
 function blockSegs(ox, oy) {
   const segs = [];
   for (const b of S.objects.values()) {
-    if (b.k !== 'block') continue;
+    if (b.k !== 'block' || b.shape === 'at') continue;     // barreira anti-blindado não tampa a visão
     if (b.shape === 'rect') {
       const x1 = b.x, y1 = b.y, x2 = b.x + b.w, y2 = b.y + b.h;
       if (ox > x1 && ox < x2 && oy > y1 && oy < y2) continue;
@@ -380,7 +412,21 @@ function drawBlock(o, ghost) {
   const sel = S.sel.has(o.id), op = Math.max(0, Math.min(1, o.op ?? 1)), th = Math.max(0.5, o.th ?? (o.shape === 'rect' ? 2 : 5));
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   ctx.globalAlpha = (ghost ? 0.7 : 1) * op;           // op = 0 → invisível (continua bloqueando a visão)
-  if (o.shape === 'rect') {
+  if (o.shape === 'at') {                              // barreira anti-blindado: fileira de cavaletes
+    const [x1, y1] = toScreen(o.x, o.y), [x2, y2] = toScreen(o.x2, o.y2), r = Math.max(3.5, th * view.s * 0.9), n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / (r * 2.4)));
+    for (let i = 0; i <= n; i++) {
+      const x = x1 + ((x2 - x1) * i) / n, y = y1 + ((y2 - y1) * i) / n;
+      ctx.beginPath();
+      for (let k = 0; k < 3; k++) { const a = (k * Math.PI) / 3 + 0.3, dx = Math.cos(a) * r, dy = Math.sin(a) * r; ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); }
+      ctx.strokeStyle = '#17190f'; ctx.lineWidth = Math.max(3.5, r * 0.55); ctx.stroke();
+      ctx.strokeStyle = '#e6e2cf'; ctx.lineWidth = Math.max(1.5, r * 0.24); ctx.stroke();
+    }
+    ctx.globalAlpha = ghost ? 0.7 : 1;
+    if (sel) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1; ctx.setLineDash([4, 5]); ctx.stroke(); ctx.setLineDash([]);
+      for (const [x, y] of [[x1, y1], [x2, y2]]) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill(); ctx.stroke(); }
+    }
+  } else if (o.shape === 'rect') {
     const [x, y] = toScreen(o.x, o.y), w = o.w * view.s, h = o.h * view.s, lw = Math.max(1, th * (o.th ? view.s : 1));
     ctx.fillStyle = 'rgba(20,20,20,.6)'; ctx.fillRect(x, y, w, h);
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = 'rgba(242,184,75,.45)'; ctx.lineWidth = 1.5;
@@ -404,7 +450,7 @@ function blockAction(p) {
   const a = toMap(p.x, p.y); let b = a; const shape = S.blockShape || 'wall';
   const mk = () => shape === 'rect'
     ? { id: 'p', k: 'block', shape, x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]), color: '#f2b84b' }
-    : { id: 'p', k: 'block', shape, x: a[0], y: a[1], x2: b[0], y2: b[1], color: '#f2b84b' };
+    : { id: 'p', k: 'block', shape, x: a[0], y: a[1], x2: b[0], y2: b[1], color: shape === 'at' ? '#e6e2cf' : '#f2b84b' };
   const r1 = (v) => +v.toFixed(1);
   return {
     move(q) { b = toMap(q.x, q.y); preview = { k: 'block', o: mk() }; redraw(); },
@@ -417,13 +463,17 @@ function blockAction(p) {
   };
 }
 
+// cantoneiras: marcam a unidade selecionada (brancas) e as suas (amarelas)
+function brackets(x, y, h, color) {
+  const a = Math.max(4, h * 0.45);
+  ctx.beginPath();
+  for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(x + dx * h, y + dy * (h - a)); ctx.lineTo(x + dx * h, y + dy * h); ctx.lineTo(x + dx * (h - a), y + dy * h); }
+  ctx.lineCap = 'square'; ctx.strokeStyle = '#000'; ctx.lineWidth = 4.5; ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+}
+
 function drawUnit(o) {
   const [x, y] = toScreen(o.x, o.y), sz = unitPx(o);
   const sel = S.sel.has(o.id);
-  if (S.me.name && o.owner && o.owner === S.me.name) {
-    ctx.strokeStyle = '#ffd54a'; ctx.lineWidth = 3; ctx.shadowColor = '#ffd54a'; ctx.shadowBlur = 12;
-    ctx.beginPath(); ctx.arc(x, y, sz * 0.72, 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
-  }
   if (o.rot !== null && o.rot !== undefined) {
     const a = (o.rot * Math.PI) / 180;
     ctx.save(); ctx.translate(x, y); ctx.rotate(a);
@@ -433,12 +483,10 @@ function drawUnit(o) {
     ctx.restore();
   }
   const img = iconImage(o.icon, o.color, redraw);
-  if (img) ctx.drawImage(img, x - sz / 2, y - sz / 2, sz, sz);
+  if (img) { const [x0, y0, x1, y1] = iconBox(o.icon, o.color), u = sz / 178; ctx.drawImage(img, x - (100 - x0) * u, y - (100 - y0) * u, (x1 - x0) * u, (y1 - y0) * u); }
   else { ctx.fillStyle = o.color; ctx.fillRect(x - sz / 2, y - sz / 3, sz, sz * 0.66); }
-  if (sel) {
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-    ctx.strokeRect(x - sz * 0.6, y - sz * 0.6, sz * 1.2, sz * 1.2); ctx.setLineDash([]);
-  }
+  const mine = S.me.name && o.owner && o.owner === S.me.name;
+  if (sel || mine) brackets(x, y, sz * 0.62, sel ? '#fff' : '#ffd54a');
   let ty = y + sz * 0.5 + 11;
   const fs = Math.max(9, Math.min(13, sz * 0.3));
   if (S.showLabels === false) return;
@@ -504,7 +552,7 @@ function drawArea(o, ghost) {
   if (o.label) label(o.label, x, y + 4, 13, '#fff', 'center');
   ctx.restore();
 }
-function textFont(o) { return `800 ${Math.max(7, Math.round((o.size || 16) * uiScale))}px system-ui,Arial,sans-serif`; }
+function textFont(o) { return `800 ${Math.max(7, Math.round((o.size || 16) * uiScale))}px ${FONT}`; }
 function textBox(o) {
   ctx.font = textFont(o);
   const lines = String(o.text).split('\n'), w = Math.max(...lines.map((l) => ctx.measureText(l).width)), lh = (o.size || 16) * 1.2;
@@ -540,7 +588,7 @@ function distSeg(px, py, ax, ay, bx, by) {
 }
 function hitObj(o, sx, sy, tol) {
   if (isExpired(o, now())) return false;
-  if (o.k === 'mark') { const [x, y] = markPos(o), R = unitPx({ size: (MARKS[o.type] || {}).size || 0.5 }) * 0.82 + 10; return Math.hypot(sx - x, sy - y) <= R; }
+  if (o.k === 'mark') { const [x, y] = markPos(o), sz = unitPx({ size: (MARKS[o.type] || {}).size || 0.5 }), R = sz * 0.9 + 10; return Math.hypot(sx - x, sy - (y - markLift(o.type, sz))) <= R || Math.hypot(sx - x, sy - y) <= 10; }
   if (o.k === 'unit') { const [x, y] = toScreen(o.x, o.y), h = unitPx(o) / 2 + 3; return Math.abs(sx - x) <= h && Math.abs(sy - y) <= h; }
   if (o.k === 'text') { const b = textBox(o); return sx >= b.x - 6 && sx <= b.x + b.w + 6 && sy >= b.y - 5 && sy <= b.y + b.h + 5; }
   if (o.k === 'line') {

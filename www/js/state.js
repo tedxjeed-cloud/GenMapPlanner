@@ -91,11 +91,11 @@ export function pushUndo(fwd, inv) {
 }
 export function undo() {
   const e = undoStack.pop(); if (!e) return;
-  commit(clone(e.inv), { record: false }); redoStack.push(e);
+  commit(clone(e.inv), { record: false }); redoStack.push(e); emit('changed');   // atualiza o botão Refazer
 }
 export function redo() {
   const e = redoStack.pop(); if (!e) return;
-  commit(clone(e.fwd), { record: false }); undoStack.push(e);
+  commit(clone(e.fwd), { record: false }); undoStack.push(e); emit('changed');
 }
 export const canUndo = () => undoStack.length > 0;
 export const canRedo = () => redoStack.length > 0;

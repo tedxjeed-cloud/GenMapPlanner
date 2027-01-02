@@ -13,9 +13,9 @@ async function createWindow() {
   ui = await startRelay({ port: 0, host: '127.0.0.1', webRoot: path.join(__dirname, 'www') });
   Menu.setApplicationMenu(null);
   const win = new BrowserWindow({
-    width: 1360, height: 860, minWidth: 720, minHeight: 520, backgroundColor: '#12160f', title: "General's Map Planner",
+    width: 1360, height: 860, minWidth: 720, minHeight: 520, backgroundColor: '#cdd0bf', title: "General's Map Planner",
     icon: path.join(__dirname, 'www', 'icon-512.png'), autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },   // a batalha não desacelera com a janela escondida
   });
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
   win.loadURL('http://127.0.0.1:' + ui.port + '/');

@@ -1,7 +1,7 @@
 // Interface: ferramentas, painéis, mapas, sala (rede) e planos.
 import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo, canRedo, canEdit, uid, clone, replaceLocal, resetHistory, listObjects } from './state.js';
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
-import { defaultFov, fovToBroken, fovToCone, fovRotate, fovMid, fovAddPoint, fovRemovePoint, setGrid, setUiScale, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
+import { defaultFov, fovToBroken, fovToCone, fovRotate, fovMid, fovAddPoint, fovRemovePoint, setGrid, gridInfo, setUiScale, setTheme, setInset, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
 import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
@@ -10,6 +10,8 @@ import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pick
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ph = (n) => `<svg class="ico" aria-hidden="true"><use href="#ph-${n}"/></svg>`;
+const short = (name) => name.replace(/ \(.*\)/, '');
 const store = { get: (k, d) => { try { const v = localStorage.getItem('mgp.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('mgp.' + k, JSON.stringify(v)); } catch {} } };
 
 // ---------- identidade e preferências ----------
@@ -69,12 +71,12 @@ async function rebuildBitmap(keepView, tk = mapToken) {
   if (tk !== mapToken) return;
   setMapBitmap(r.source, S.map.w, S.map.h, keepView);
   const w = r.source.width || r.source.naturalWidth, h = r.source.height || r.source.naturalHeight;
-  $('#resInfo').textContent = `Resolução em uso: ${r.factor.toFixed(r.factor % 1 ? 1 : 0)}× — ${w}×${h} px` + (+prefs.res > r.factor + 0.01 ? ` (limitado de ${prefs.res}× por memória)` : '');
+  $('#resInfo').textContent = `Resolução em uso: ${r.factor.toFixed(r.factor % 1 ? 1 : 0)}×, ${w}×${h} px` + (+prefs.res > r.factor + 0.01 ? ` (limitado de ${prefs.res}× por memória)` : '');
   busy(false);
 }
 function renderMapList() {
   $('#mapList').innerHTML = BUNDLED.map((b) => `<div class="m ${S.mapRef && S.mapRef.id === b.id ? 'on' : ''}" data-id="${b.id}"><img src="${b.src}" alt=""><div>${esc(b.name)}</div></div>`).join('') +
-    (S.mapRef && S.mapRef.data ? `<div class="m on"><div style="width:70px;text-align:center">🖼</div><div>${esc(S.mapRef.name)} (personalizado)</div></div>` : '');
+    (S.mapRef && S.mapRef.data ? `<div class="m on"><div style="width:74px;display:grid;place-items:center">${ph('image')}</div><div>${esc(S.mapRef.name)} (personalizado)</div></div>` : '');
   $$('#mapList .m[data-id]').forEach((el) => (el.onclick = async () => {
     if (!mapAllowed()) return;
     const b = BUNDLED.find((x) => x.id === el.dataset.id);
@@ -101,6 +103,7 @@ const TOOL_KEYS = { b: 'block', r: 'rect', c: 'mark', f: 'mark', v: 'select', h:
 $('#nextLabel').value = S.nextLabel = store.get('nextLabel', '');
 $('#nextLabel').oninput = (e) => { S.nextLabel = e.target.value; store.set('nextLabel', S.nextLabel); };
 hooks.onUnitPlaced = () => {
+  store.set('recent', [S.icon, ...store.get('recent', []).filter((x) => x !== S.icon)].slice(0, 6)); setTimeout(buildPalette, 0);
   const m = S.nextLabel.match(/^(.*?)(\d+)$/);
   if (m) { S.nextLabel = m[1] + (+m[2] + 1); $('#nextLabel').value = S.nextLabel; store.set('nextLabel', S.nextLabel); }
 };
@@ -116,13 +119,13 @@ for (const [sel, [k, f]] of Object.entries(timingInputs)) {
 
 // ---- ordens / sinais / apoio ----
 function buildOrders() {
-  const chip = (id) => `<button class="oc ${S.tool === 'mark' && S.markType === id ? 'on' : ''}" data-m="${id}"><img src="${markIconUrl(id)}" alt=""><span>${esc(MARKS[id].name)}</span></button>`;
+  const chip = (id) => `<button class="sym ${S.tool === 'mark' && S.markType === id ? 'on' : ''}" data-m="${id}"><img src="${markIconUrl(id)}" alt=""><span>${esc(MARKS[id].name)}</span></button>`;
   $('#ordGrid').innerHTML = Object.keys(MARKS).filter((k) => MARKS[k].group === 'order').map(chip).join('');
   $('#sigGrid').innerHTML = Object.keys(MARKS).filter((k) => MARKS[k].group === 'signal').map(chip).join('');
-  $$('#ordGrid .oc,#sigGrid .oc').forEach((b) => (b.onclick = () => { S.markType = b.dataset.m; setTool('mark'); if (mobile()) $('#panel').classList.add('collapsed'); }));
+  $$('#ordGrid .sym,#sigGrid .sym').forEach((b) => (b.onclick = () => { S.markType = b.dataset.m; setTool('mark'); if (mobile()) $('#panel').classList.add('collapsed'); }));
   $('#callArty').classList.toggle('on', S.tool === 'call' && S.callType === 'arty');
   $('#callAir').classList.toggle('on', S.tool === 'call' && S.callType === 'air');
-  $('#callHelp').textContent = 'Marque onde vai cair: aparece a contagem até começar e o tempo restante; some sozinho ao terminar.';
+  $('#callHelp').textContent = S.tool === 'call' ? toolHintText('call') : '';
 }
 $('#callArty').onclick = () => { S.callType = 'arty'; setTool('call'); if (mobile()) $('#panel').classList.add('collapsed'); };
 $('#callAir').onclick = () => { S.callType = 'air'; setTool('call'); if (mobile()) $('#panel').classList.add('collapsed'); };
@@ -131,12 +134,13 @@ function toolHintText(t) {
   if (t === 'call') return S.callType === 'air' ? 'Rajada aérea: arraste da entrada até o fim' : 'Artilharia: toque no alvo (arraste = raio)';
   if (t === 'unit') return 'Toque no mapa para colocar (arraste = direção)';
   if (t === 'pan') return 'Arraste para mover o mapa';
-  if (t === 'block') return (S.blockShape === 'rect' ? 'Obstáculo: arraste uma área' : 'Obstáculo: arraste uma parede') + ' — bloqueia o campo de visão dos cones';
+  if (t === 'block') return S.blockShape === 'at' ? 'Arraste a barreira. Nas batalhas simuladas, veículo não passa; a visão fica livre.' : (S.blockShape === 'rect' ? 'Arraste uma área' : 'Arraste uma parede') + '. Ela bloqueia o campo de visão.';
   return '';
 }
 function setTool(t) {
   S.tool = t;
-  $$('#tools button').forEach((b) => b.classList.toggle('on', b.dataset.tool === t || (t === 'call' && b.dataset.tool === 'mark')));
+  $$('#tools button[data-tool], .toolfly button[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t || (t === 'call' && b.dataset.tool === 'mark')));
+  syncGroups(t); syncToolIcons();
   $('#stage').style.cursor = t === 'pan' ? 'grab' : t === 'select' ? 'default' : 'crosshair';
   const h = toolHintText(t); $('#toolHint').hidden = !h; $('#toolHint').textContent = h;
   buildOrders(); updateRO(); closeCtx();
@@ -145,57 +149,107 @@ S.blockShape = store.get('blockshape', 'wall');
 const syncBS = () => $$('[data-bs]').forEach((b) => b.classList.toggle('on', b.dataset.bs === S.blockShape));
 $$('[data-bs]').forEach((b) => (b.onclick = () => { S.blockShape = b.dataset.bs; store.set('blockshape', S.blockShape); syncBS(); setTool('block'); }));
 syncBS();
+const GROUPS = { sel: ['select', 'pan'], draw: ['draw', 'line', 'arrow', 'circle', 'rect', 'block', 'text'] };
+const TOOL_ICON = { select: 'cursor', pan: 'hand-grabbing', draw: 'pencil-simple', line: 'line-segment', arrow: 'arrow-up-right', circle: 'circle', rect: 'square', block: 'wall', text: 'text-t' };
+const NAMES = { select: 'Selecionar', pan: 'Mover', draw: 'Mão livre', line: 'Linha', arrow: 'Seta', circle: 'Círculo', rect: 'Quadrado', block: 'Obstáculo', text: 'Texto' };
+const last = { sel: 'select', draw: 'arrow' };
+function syncGroups(t) {
+  for (const [g, list] of Object.entries(GROUPS)) {
+    const b = $(`#tools [data-group="${g}"]`), on = list.includes(t);
+    if (on) last[g] = t;
+    b.classList.toggle('on', on);
+    $('use', b).setAttribute('href', '#ph-' + TOOL_ICON[last[g]]);
+    $('span', b).textContent = on ? NAMES[t] : (g === 'sel' ? 'Selecionar' : 'Desenhar');
+  }
+  $('#bsRow').hidden = t !== 'block';
+}
+// os botões de Unidade e Ordens mostram o que vai ser colocado no próximo toque
+function syncToolIcons() { $('#toolUnit').src = iconUri(S.icon, S.color); $('#toolMark').src = markIconUrl(S.tool === 'call' ? S.callType : S.markType); }
+const closeFlies = () => $$('.fly').forEach((f) => (f.hidden = true));
+function openFly(id, btn) {
+  const f = $(id), was = !f.hidden; closeFlies(); if (was) return;
+  f.hidden = false;
+  if (mobile()) { f.style.left = f.style.top = ''; return; }
+  const m = $('#main').getBoundingClientRect(), r = btn.getBoundingClientRect();
+  f.style.left = (r.right - m.left + 10) + 'px';
+  f.style.top = Math.max(6, Math.min(r.top - m.top, m.height - f.offsetHeight - 6)) + 'px';
+}
 $$('#tools button').forEach((b) => (b.onclick = () => {
-  const t = b.dataset.tool;
-  if (t === 'mark') { if (S.tool !== 'mark' && S.tool !== 'call') showTab('orders'); setTool('mark'); return; }
-  setTool(t); if (t === 'unit') showTab('units');
+  const g = b.dataset.group, t = b.dataset.tool;
+  if (g === 'draw') { if (!GROUPS.draw.includes(S.tool)) setTool(last.draw); openFly('#drawFly', b); return; }
+  if (g === 'sel') { if (!GROUPS.sel.includes(S.tool)) { closeFlies(); setTool('select'); } else openFly('#selFly', b); return; }
+  closeFlies();
+  if (t === 'unit' || t === 'mark') {
+    const again = S.tool === t || (t === 'mark' && S.tool === 'call'), open = !$('#panel').classList.contains('collapsed');
+    if (!(t === 'mark' && S.tool === 'call')) setTool(t);
+    if (mobile() && again && open) $('#panel').classList.add('collapsed'); else showTab(t === 'unit' ? 'units' : 'orders');
+    return;
+  }
+  setTool(t);
 }));
-function updateRO() { $('#roBadge').hidden = canEdit(); $('#roBadge').textContent = '👁 Somente leitura — ordens, sinais e chamados continuam liberados'; }
+$$('.toolfly button[data-tool]').forEach((b) => (b.onclick = () => { setTool(b.dataset.tool); if (b.dataset.tool !== 'block') closeFlies(); }));
+$$('[data-bs]').forEach((b) => b.addEventListener('click', closeFlies));
+$('#btnMore').onclick = () => { const f = $('#moreMenu'), was = !f.hidden; closeFlies(); f.hidden = was; };
+$$('#moreMenu button').forEach((b) => b.addEventListener('click', closeFlies));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.fly, #tools, #btnMore')) closeFlies(); }, true);
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFlies(); });
+
+// tema: papel (padrão) ou noite; o mapa desenhado usa as mesmas cores
+function applyTheme(name) {
+  document.documentElement.dataset.theme = name;
+  const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
+  setTheme({ sheet: v('--sheet'), paper: v('--paper'), ink: v('--ink') });
+  document.querySelector('meta[name=theme-color]').content = v('--paper');
+  $('#btnTheme').setAttribute('aria-pressed', String(name === 'noite'));
+  window.Capacitor?.Plugins?.SystemBars?.setStyle({ style: name === 'noite' ? 'DARK' : 'LIGHT' })?.catch(() => {});
+}
+$('#btnTheme').onclick = () => { const next = document.documentElement.dataset.theme === 'noite' ? 'papel' : 'noite'; store.set('theme', next); applyTheme(next); };
+function updateRO() { $('#roBadge').hidden = canEdit(); $('#roBadge').innerHTML = ph('eye') + '<span>Somente leitura. Ordens, sinais e chamados continuam liberados.</span>'; }
 
 // ---- limpar tudo ----
 function clearAll() {
   if (!canEdit()) return toast('Somente leitura: peça ao host para liberar a edição');
   const n = S.objects.size; if (!n) return toast('Não há nada para limpar');
-  if (!confirm(`Apagar TODAS as ${n} marcações (unidades, desenhos, ordens e chamados)?${S.connected ? ' Isso vale para todos na sala.' : ''} Dá para desfazer com ↶.`)) return;
-  commit([...S.objects.keys()].map((id) => ({ a: 'del', id }))); S.sel = new Set(); renderInspector(true); toast('Tudo limpo (↶ desfaz)');
+  if (!confirm(`Apagar TODAS as ${n} marcações (unidades, desenhos, ordens e chamados)?${S.connected ? ' Isso vale para todos na sala.' : ''} Dá para desfazer pelo botão Desfazer.`)) return;
+  commit([...S.objects.keys()].map((id) => ({ a: 'del', id }))); S.sel = new Set(); renderInspector(true); toast('Tudo limpo. O botão Desfazer traz de volta.');
 }
-$('#btnClear').onclick = clearAll; $('#btnClear2').onclick = clearAll;
+$('#btnClear').onclick = clearAll;
 
 // ---- menu de contexto (clique direito / segurar o dedo) ----
 let ctxT = 0;
 function closeCtx() { const c = $('#ctx'); if (c) c.hidden = true; }
-function ctxBtn(img, text, fn) { const b = document.createElement('button'); b.innerHTML = (img ? `<img src="${img}" alt="">` : '') + `<span>${esc(text)}</span>`; b.onclick = () => { if (performance.now() - ctxT < 450) return; closeCtx(); fn(); }; return b; }
+function ctxBtn(img, text, fn) { const b = document.createElement('button'); b.innerHTML = (img.startsWith('ph:') ? ph(img.slice(3)) : img ? `<img src="${img}" alt="">` : '') + `<span>${esc(text)}</span>`; b.onclick = () => { if (performance.now() - ctxT < 450) return; closeCtx(); fn(); }; return b; }
 hooks.onContext = (sx, sy, mx, my, hit) => {
   const c = $('#ctx'); c.innerHTML = ''; ctxT = performance.now();
   const add = (el) => c.appendChild(el), head = (t) => { const d = document.createElement('div'); d.className = 'ch'; d.textContent = t; add(d); };
   head('Quadrante ' + gridRef(mx, my));
   if (hit) {
     head('Objeto selecionado');
-    if (hit.k === 'unit' && canEdit()) add(ctxBtn('', hit.fov ? 'Desligar campo de visão' : 'Ligar campo de visão', () => { S.sel = new Set([hit.id]); editField(hit.id, { fov: hit.fov ? null : defaultFov(hit, store.get('fovop', 0.25)) }, true); redraw(); renderInspector(true); }));
-    add(ctxBtn('', 'Editar', () => { S.sel = new Set([hit.id]); redraw(); renderInspector(true); showTab('obj'); }));
-    if (canEdit() || hit.k === 'call' || hit.k === 'mark') add(ctxBtn('', 'Excluir', () => { commit([{ a: 'del', id: hit.id }]); S.sel.delete(hit.id); renderInspector(true); }));
+    if (hit.k === 'unit' && canEdit()) add(ctxBtn(hit.fov ? 'ph:eye-slash' : 'ph:eye', hit.fov ? 'Desligar campo de visão' : 'Ligar campo de visão', () => { S.sel = new Set([hit.id]); editField(hit.id, { fov: hit.fov ? null : defaultFov(hit, store.get('fovop', 0.25)) }, true); redraw(); renderInspector(true); }));
+    add(ctxBtn('ph:pencil-simple', 'Editar', () => { S.sel = new Set([hit.id]); redraw(); renderInspector(true); showTab('obj'); }));
+    if (canEdit() || hit.k === 'call' || hit.k === 'mark') add(ctxBtn('ph:trash', 'Excluir', () => { commit([{ a: 'del', id: hit.id }]); S.sel.delete(hit.id); renderInspector(true); }));
     c.appendChild(document.createElement('hr'));
   }
   head('Ordens (1 min)');
   const g = document.createElement('div'); g.className = 'cgrid';
-  for (const id of ['move', 'hold', 'attack', 'fall', 'rally', 'scout']) g.appendChild(ctxBtn(markIconUrl(id), MARKS[id].short[0] + MARKS[id].short.slice(1).toLowerCase(), () => placeMark(id, mx, my)));
+  for (const id of ['move', 'hold', 'attack', 'fall', 'rally', 'scout']) g.appendChild(ctxBtn(markIconUrl(id), MARKS[id].short, () => placeMark(id, mx, my)));
   add(g);
   head('Apoio de fogo');
   add(ctxBtn(markIconUrl('req_arty'), 'Pedir artilharia aqui', () => placeMark('req_arty', mx, my)));
   add(ctxBtn(markIconUrl('req_air'), 'Pedir rajada aérea aqui', () => placeMark('req_air', mx, my)));
-  add(ctxBtn('', '▸ Chamar artilharia (alvo aqui)', () => placeCall('arty', mx, my, 0, 0, ARTY_R)));
-  add(ctxBtn('', '▸ Chamar rajada aérea (arraste)', () => { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }));
+  add(ctxBtn(markIconUrl('arty'), 'Chamar artilharia aqui', () => placeCall('arty', mx, my, 0, 0, ARTY_R)));
+  add(ctxBtn(markIconUrl('air'), 'Chamar rajada aérea (arraste)', () => { S.callType = 'air'; setTool('call'); toast('Arraste no mapa do ponto de entrada até o fim da rajada'); }));
   head('Sinais de inimigo');
   add(ctxBtn(markIconUrl('enemy'), 'Inimigo aqui', () => placeMark('enemy', mx, my)));
-  add(ctxBtn(markIconUrl('enemy_from'), 'Inimigos vieram de… (arraste)', () => { S.markType = 'enemy_from'; setTool('mark'); }));
+  add(ctxBtn(markIconUrl('enemy_from'), 'Inimigo veio de… (arraste)', () => { S.markType = 'enemy_from'; setTool('mark'); }));
   c.appendChild(document.createElement('hr'));
-  add(ctxBtn('', 'Ping neste ponto', () => { addPing(mx, my, S.color, S.me.name); hooks.onPing(mx, my); }));
+  add(ctxBtn('ph:broadcast', 'Ping neste ponto', () => { addPing(mx, my, S.color, S.me.name); hooks.onPing(mx, my); }));
   if (canEdit()) {
     add(ctxBtn(iconUri(S.icon, S.color), 'Colocar unidade aqui', () => {
       const o = { id: uid(), k: 'unit', x: +mx.toFixed(1), y: +my.toFixed(1), icon: S.icon, color: S.color, size: S.opts.size, rot: null, label: S.nextLabel || '', owner: '', note: '' };
       commit([{ a: 'set', o }]); hooks.onUnitPlaced && hooks.onUnitPlaced(o); S.sel = new Set([o.id]); redraw(); renderInspector(true);
     }));
-    add(ctxBtn('', 'Texto aqui…', async () => { const t = await askText('Texto no mapa', ''); if (t) commit([{ a: 'set', o: { id: uid(), k: 'text', x: mx, y: my, text: t, size: S.opts.fontSize, color: S.color } }]); }));
+    add(ctxBtn('ph:text-t', 'Texto aqui…', async () => { const t = await askText('Texto no mapa', ''); if (t) commit([{ a: 'set', o: { id: uid(), k: 'text', x: mx, y: my, text: t, size: S.opts.fontSize, color: S.color } }]); }));
   }
   c.hidden = false;
   const st = $('#stage').getBoundingClientRect(), w = c.offsetWidth, h = c.offsetHeight;
@@ -210,21 +264,27 @@ const uiDefault = () => (matchMedia('(max-width:760px)').matches || matchMedia('
 const setUi = (v) => { v = Math.min(1.5, Math.max(0.4, +v || uiDefault())); store.set('uiscale', v); $('#optUi').value = v; $('#optUiNum').value = +v.toFixed(2); setUiScale(v); };
 $('#optUi').oninput = (e) => setUi(e.target.value);
 $('#optUiNum').onchange = (e) => setUi(e.target.value);
+const TAB_OF = { units: 'units', orders: 'orders', obj: 'edit', list: 'edit', edit: 'edit', room: 'room' };
 function showTab(name) {
-  $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
-  $$('.tabbody > section').forEach((s) => (s.hidden = s.id !== 'tab-' + name));
+  const tab = TAB_OF[name] || 'units';
+  $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === tab));
+  const vis = tab === 'edit' ? ['obj', 'list'] : [tab];
+  $$('.tabbody > section').forEach((x) => (x.hidden = !vis.includes(x.id.slice(4))));
+  $('.colorbar').hidden = tab === 'room' || tab === 'orders';
   $('#panel').classList.remove('collapsed');
-  if (name === 'obj') renderInspector(true);
-  if (name === 'list') renderList();
-  if (name === 'room') renderRoom();
+  $('.tabbody').scrollTop = 0;
+  if (tab === 'edit') { renderInspector(true); renderList(); }
+  if (tab === 'room') renderRoom();
 }
-$$('.tabs button').forEach((b) => (b.onclick = () => {
+$$('.tabs button[data-tab]').forEach((b) => (b.onclick = () => {
   if (mobile() && b.classList.contains('on')) { $('#panel').classList.toggle('collapsed'); return; }
   showTab(b.dataset.tab);
 }));
 if (mobile()) $('#panel').classList.add('collapsed');
 $('#panelToggle').onclick = () => $('#panel').classList.toggle('collapsed');
-const activeTab = () => ($('.tabs button.on') || {}).dataset?.tab;
+const showing = (n) => !$('#tab-' + n).hidden;
+const syncInset = () => setInset(mobile() ? $('#stage').getBoundingClientRect().bottom - $('#panel').getBoundingClientRect().top : 0);
+const insetWatch = new ResizeObserver(() => syncInset()); insetWatch.observe($('#panel')); insetWatch.observe($('#stage'));
 
 // ---------- ícones personalizados ----------
 const saveIcons = () => store.set('icons', customIcons());
@@ -240,11 +300,11 @@ async function imageToIcon(file) {
 }
 function renderIconDialog() {
   const sel = $('#icGroup'), cur = sel.value;
-  sel.innerHTML = CATS.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('') + '<option value="new">➕ Novo grupo…</option>';
+  sel.innerHTML = CATS.map((c, i) => `<option value="${i}">${esc(c)}</option>`).join('') + '<option value="new">Novo grupo…</option>';
   if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
   $('#icNewWrap').hidden = sel.value !== 'new';
   const mine = customIcons();
-  $('#icList').innerHTML = mine.length ? '<hr><div class="hint">Seus ícones</div>' + mine.map((i) => `<div class="user"><img src="${iconUri(i.id, S.color)}" style="width:30px;height:30px" alt=""><span style="flex:1">${esc(i.name)} <small style="color:var(--mut)">· ${esc(i.group)}</small></span><button data-del="${esc(i.id)}" class="danger" style="min-height:30px;padding:2px 8px">🗑</button></div>`).join('') : '';
+  $('#icList').innerHTML = mine.length ? '<h4 class="sub">Seus ícones</h4>' + mine.map((i) => `<div class="user"><img src="${iconUri(i.id, S.color)}" alt=""><span class="who">${esc(i.name)} <small>(${esc(i.group)})</small></span><button data-del="${esc(i.id)}" class="btn danger" title="Remover ícone">${ph('trash')}</button></div>`).join('') : '';
   $$('#icList [data-del]').forEach((b) => (b.onclick = () => {
     if (!confirm('Remover este ícone? Marcações que o usam passam a aparecer como Fuzileiro neste aparelho.')) return;
     removeIcon(b.dataset.del); saveIcons(); renderIconDialog(); buildPalette(); redraw();
@@ -270,11 +330,18 @@ $('#icAdd').onclick = () => {
 
 // ---------- paleta de ícones / cores ----------
 function buildPalette() {
-  $('#colorRow').innerHTML = COLORS.map((c) => `<button class="sw ${c.c === S.color ? 'on' : ''}" data-c="${c.c}" title="${c.n}" style="background:${c.c}"></button>`).join('');
-  $$('#colorRow .sw').forEach((b) => (b.onclick = () => setColor(b.dataset.c)));
-  $('#palette').innerHTML = CATS.map((cat, ci) => `<h4>${cat}</h4><div class="grid">` +
-    ICONS.filter((i) => i.cat === ci).map((i) => `<button class="ib ${i.id === S.icon ? 'on' : ''}" data-i="${i.id}" title="${esc(i.name)}"><img src="${iconUri(i.id, S.color)}" alt=""><span>${esc(i.name.replace(/ \(.*\)/, ''))}</span></button>`).join('') + '</div>').join('');
-  $$('#palette .ib').forEach((b) => (b.onclick = () => { S.icon = b.dataset.i; setTool('unit'); buildPalette(); if (mobile()) $('#panel').classList.add('collapsed'); }));
+  const swatches = COLORS.map((c) => `<button class="sw ${c.c === S.color ? 'on' : ''}" data-c="${c.c}" title="${c.n}" aria-label="${c.n}" style="background:${c.c}"></button>`).join('');
+  $('#colorRow').innerHTML = swatches; $('#colorRow2').innerHTML = swatches;
+  $$('#colorRow .sw, #colorRow2 .sw').forEach((b) => (b.onclick = () => setColor(b.dataset.c)));
+  const closed = store.get('cats', ['Apoio', 'Veículos', 'Marcações', 'Ícone pra criança']);
+  const row = (i) => `<button class="sym ${i.id === S.icon ? 'on' : ''}" data-i="${i.id}" title="${esc(i.name)}"><img src="${iconUri(i.id, S.color)}" alt=""><span>${esc(short(i.name))}</span></button>`;
+  const recent = store.get('recent', []).map((id) => ICONS.find((i) => i.id === id)).filter(Boolean);
+  $('#palette').innerHTML = (recent.length ? `<h3 class="sec">Recentes</h3><div class="recent">${recent.map(row).join('')}</div>` : '') +
+    CATS.map((cat, ci) => { const list = ICONS.filter((i) => i.cat === ci), off = closed.includes(cat);
+      return `<button class="cat ${off ? 'off' : ''}" data-cat="${esc(cat)}" aria-expanded="${!off}">${esc(cat)} <small>${list.length}</small>${ph('caret-down')}</button><div class="legend" ${off ? 'hidden' : ''}>${list.map(row).join('')}</div>`; }).join('');
+  $$('#palette .cat').forEach((h) => (h.onclick = () => { const c = h.dataset.cat, now_ = store.get('cats', closed); store.set('cats', now_.includes(c) ? now_.filter((x) => x !== c) : [...now_, c]); buildPalette(); }));
+  $$('#palette .sym').forEach((b) => (b.onclick = () => { S.icon = b.dataset.i; setTool('unit'); buildPalette(); if (mobile()) $('#panel').classList.add('collapsed'); }));
+  syncToolIcons();
 }
 function setColor(c) {
   S.color = c; store.set('color', c); buildPalette();
@@ -283,7 +350,7 @@ function setColor(c) {
     renderInspector(true);
   }
 }
-const setUSize = (v) => { v = Math.min(5, Math.max(0.05, +v || 0.35)); S.opts.size = v; store.set('usize', v); $('#optSize').value = v; $('#optSizeNum').value = +v.toFixed(2); };
+const setUSize = (v) => { v = Math.min(5, Math.max(0.05, +v || 0.35)); S.opts.size = v; store.set('usize', v); $('#optSize').value = v; $('#optSizeNum').value = +v.toFixed(2); $('#sizeNow').textContent = '(' + +v.toFixed(2) + ')'; };
 $('#optSize').oninput = (e) => setUSize(e.target.value);
 $('#optSizeNum').onchange = (e) => setUSize(e.target.value);
 $('#optWidth').oninput = (e) => { S.opts.width = +e.target.value; };
@@ -305,33 +372,39 @@ function renderInspector(force) {
   if (!force && key === renderedSel) return;
   renderedSel = key;
   const objs = selObjs();
-  if (!objs.length) { el.innerHTML = '<p class="hint">Nada selecionado. Use a ferramenta ↖ e toque em um ícone, linha ou texto. Duplo clique/toque abre aqui.</p>'; return; }
+  if (!objs.length) { el.innerHTML = '<p class="hint">Nada selecionado. Toque num item do mapa com a ferramenta Selecionar para editar.</p>'; return; }
   const ro = !canEdit();
   let h = '';
   if (objs.length === 1) {
     const o = objs[0];
     if (o.k === 'unit') {
       const players = [...new Set(S.users.map((u) => u.name).concat(S.me.name ? [S.me.name] : []))];
-      h += `<div class="field">Ícone<div class="grid" id="inspIcons">${ICONS.map((i) => `<button class="ib ${i.id === o.icon ? 'on' : ''}" data-i="${i.id}" title="${esc(i.name)}" style="padding:1px"><img style="width:30px;height:30px" src="${iconUri(i.id, o.color)}" alt=""></button>`).join('')}</div></div>
+      const def = ICON_BY_ID[o.icon] || ICON_BY_ID.rifle;
+      h += `<div class="insp-head"><img src="${iconUri(o.icon, o.color)}" alt=""><div><b>${esc(o.label || short(def.name))}</b><small>${o.label ? esc(short(def.name)) + ', quadrante ' : 'Quadrante '}${gridRef(o.x, o.y)}</small></div></div>
+      <details class="field" id="iconPick"><summary>Trocar símbolo</summary><div class="icon-picker" id="inspIcons">${ICONS.map((i) => `<button class="sym ${i.id === o.icon ? 'on' : ''}" data-i="${i.id}" title="${esc(i.name)}"><img src="${iconUri(i.id, o.color)}" alt=""></button>`).join('')}</div></details>
       <label class="field">Nome / função (rótulo)<input data-f="label" value="${esc(o.label)}" placeholder="Ex.: Alpha-1"></label>
       <label class="field">Jogador responsável<input data-f="owner" list="plist" value="${esc(o.owner)}" placeholder="Nome do jogador"></label>
       <datalist id="plist">${players.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
       <div class="row"><label>Tamanho<span class="inline"><input type="range" data-f="size" min="0.1" max="2.4" step="0.05" value="${o.size || 1}"><input type="number" data-f="size" min="0.05" max="5" step="0.05" value="${+(o.size || 1).toFixed(2)}" style="width:72px"></span></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> direção</label><label>Direção (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="fovOn" ${o.fov ? 'checked' : ''}> campo de visão (cone)</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="rotOn" ${o.rot !== null && o.rot !== undefined ? 'checked' : ''}> Direção</label><label>Ângulo (0° = norte)<input type="range" data-f="rot" min="0" max="359" step="1" value="${o.rot || 0}" ${o.rot === null || o.rot === undefined ? 'disabled' : ''}></label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="fovOn" ${o.fov ? 'checked' : ''}> Campo de visão (cone)</label></div>
       ${o.fov ? `<div class="row"><label>Opacidade<input type="range" id="fovOp" min="0.05" max="0.7" step="0.05" value="${o.fov.op ?? 0.25}"></label></div>
       <div class="row"><label>Direção do cone<input type="range" id="fovDir" min="0" max="359" step="1" value="${Math.round(fovMid(o.fov) + 90) % 360}"></label></div>
-      ${o.fov.broken ? `<div class="row"><button id="fovAdd">＋ ponto</button><button id="fovDel">− ponto</button></div>` : `<div class="row"><label>Alcance<input type="range" id="fovLen" min="20" max="700" step="5" value="${Math.round(o.fov.len)}"></label><label>Abertura<input type="range" id="fovSpan" min="5" max="340" step="1" value="${Math.round(((o.fov.a2 - o.fov.a1) % 360 + 360) % 360 || 360)}"></label></div>`}
-      <div class="row"><label class="chk"><input type="checkbox" id="fovBroken" ${o.fov.broken ? 'checked' : ''}> LoS quebrado (cada ponta/ponto independente)</label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="fovOcc" ${o.fov.occl === false ? '' : 'checked'}> bloqueado por obstáculos</label></div>
-      <p class="hint">Com a unidade selecionada, arraste as bolinhas brancas. ${o.fov.broken ? 'No LoS quebrado cada ponto é livre (use ＋/− para pôr ou tirar pontos).' : 'As pontas ajustam cada lado; a do meio gira o cone.'}</p>` : ''}
+      ${o.fov.broken ? `<div class="row"><button id="fovAdd" class="btn">${ph('plus')}Ponto</button><button id="fovDel" class="btn">${ph('minus')}Ponto</button></div>` : `<div class="row"><label>Alcance<input type="range" id="fovLen" min="20" max="700" step="5" value="${Math.round(o.fov.len)}"></label><label>Abertura<input type="range" id="fovSpan" min="5" max="340" step="1" value="${Math.round(((o.fov.a2 - o.fov.a1) % 360 + 360) % 360 || 360)}"></label></div>`}
+      <div class="row"><label class="chk"><input type="checkbox" id="fovBroken" ${o.fov.broken ? 'checked' : ''}> LoS quebrado (cada ponto se move sozinho)</label></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="fovOcc" ${o.fov.occl === false ? '' : 'checked'}> Bloqueado por obstáculos</label></div>
+      <p class="hint">Com a unidade selecionada, arraste as bolinhas brancas. ${o.fov.broken ? 'No LoS quebrado cada ponto é livre. Use os botões de ponto para pôr ou tirar.' : 'As pontas ajustam cada lado; a do meio gira o cone.'}</p>` : ''}
       <label class="field">Observações<textarea data-f="note" rows="2" placeholder="Ordens, rota, frequência de rádio…">${esc(o.note)}</textarea></label>`;
     } else if (o.k === 'call' || o.k === 'mark') {
       const call = o.k === 'call', def = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], n = now(), left = Math.max(0, endTime(o) - n);
       const st = call ? (n - o.t < (o.delay || 0) ? 'chega em ' + fmtAge((o.delay || 0) - (n - o.t)) : 'ativa, faltam ' + fmtAge(left)) : 'some em ' + fmtAge(left);
-      h += `<p><b style="color:${def.color || '#fff'}">${esc(call ? def.name : def.name)}</b> · ${gridRef(o.x, o.y)}<br><small class="hint">por ${esc(o.by_name || '—')} · ${st}</small></p>`;
+      h += `<div class="insp-head"><img src="${markIconUrl(o.type)}" alt=""><div><b>${esc(def.name)}</b><small>${gridRef(o.x, o.y)}, por ${esc(o.by_name || 'alguém')}, ${st}</small></div></div>`;
       if (call) h += `<label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>`;
-      h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="primary">📡 Atender: chamar agora</button>' : ''}<button id="cDel" class="danger">Remover</button></div>`;
+      h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="btn primary">' + ph('broadcast') + 'Atender: chamar agora</button>' : ''}<button id="cDel" class="btn danger">${ph('trash')}Remover</button></div>`;
+    } else if (o.k === 'block' && o.shape === 'at') {
+      h += `<p class="hint">Barreira anti-blindado: nas batalhas simuladas, nenhum veículo passa por ela. Não bloqueia a visão. Arraste as alças brancas para ajustar as pontas.</p>
+      <div class="row"><label>Tamanho dos cavaletes<span class="inline"><input type="range" data-f="th" min="2" max="14" step="0.5" value="${o.th ?? 5}"><input type="number" data-f="th" min="1" max="40" step="0.5" value="${o.th ?? 5}" style="width:68px"></span></label></div>
+      <div class="row"><label>Opacidade (0 = invisível, mas continua barrando)<input type="range" data-f="op" min="0" max="1" step="0.05" value="${o.op ?? 1}"></label></div>`;
     } else if (o.k === 'block') {
       h += `<p class="hint">Obstáculo de visão (${o.shape === 'rect' ? 'bloco' : 'parede'}): bloqueia o campo de visão dos cones que tiverem “bloqueado por obstáculos” ligado. Arraste a alça branca para ajustar ${o.shape === 'rect' ? 'o tamanho' : 'as pontas'}.</p>
       <div class="row"><label>Espessura ${o.shape === 'rect' ? 'da borda' : 'da parede'}<span class="inline"><input type="range" data-f="th" min="0.5" max="24" step="0.5" value="${o.th ?? (o.shape === 'rect' ? 2 : 5)}"><input type="number" data-f="th" min="0.5" max="60" step="0.5" value="${o.th ?? (o.shape === 'rect' ? 2 : 5)}" style="width:68px"></span></label></div>
@@ -340,14 +413,14 @@ function renderInspector(force) {
       h += `<label class="field">Texto<textarea data-f="text" rows="2">${esc(o.text)}</textarea></label><div class="row"><label>Tamanho<input type="range" data-f="size" min="10" max="48" step="1" value="${o.size || 16}"></label></div>`;
     } else if (o.k === 'line') {
       h += `<div class="row"><label>Espessura<input type="range" data-f="w" min="2" max="14" step="1" value="${o.w || 4}"></label></div>
-      <div class="row"><label class="chk"><input type="checkbox" data-f="arrow" ${o.arrow ? 'checked' : ''}> ponta de seta</label><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div>`;
+      <div class="row"><label class="chk"><input type="checkbox" data-f="arrow" ${o.arrow ? 'checked' : ''}> Ponta de seta</label><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> Tracejado</label></div>`;
     } else if (o.k === 'area') {
       h += `<label class="field">Rótulo da área<input data-f="label" value="${esc(o.label)}" placeholder="Ex.: Zona de ataque"></label>
-      <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> tracejado</label></div><p class="hint">Arraste a alça branca para redimensionar a área (círculo: borda; quadrado: canto inferior direito).</p>`;
+      <div class="row"><label class="chk"><input type="checkbox" data-f="dash" ${o.dash ? 'checked' : ''}> Tracejado</label></div><p class="hint">Arraste a alça branca para redimensionar a área (círculo: borda; quadrado: canto inferior direito).</p>`;
     }
   } else h += `<p class="hint">${objs.length} objetos selecionados. Arraste para mover todos juntos. Use as cores acima para recolorir.</p>`;
   if (objs.length === 1 && (objs[0].k === 'call' || objs[0].k === 'mark')) h += '';
-  else h += `<div class="row"><button id="iDup">⧉ Duplicar</button><button id="iCenter">◎ Centralizar</button><button id="iDel" class="danger">🗑 Excluir</button></div>`;
+  else h += `<div class="row"><button id="iDup" class="btn">${ph('copy')}Duplicar</button><button id="iCenter" class="btn">${ph('crosshair-simple')}Centralizar</button><button id="iDel" class="btn danger">${ph('trash')}Excluir</button></div>`;
   el.innerHTML = h;
   if (ro && objs[0].k !== 'call' && objs[0].k !== 'mark') { $$('input,textarea,button', el).forEach((x) => { if (x.id !== 'iCenter') x.disabled = true; }); }
 
@@ -374,12 +447,12 @@ function renderInspector(force) {
   if (fSpan) { fSpan.oninput = () => fovEdit((f) => { const sp = ((f.a2 - f.a1) % 360 + 360) % 360 || 360, mid = f.a1 + sp / 2, ns = +fSpan.value; return { ...f, a1: (((mid - ns / 2) % 360) + 360) % 360, a2: (((mid + ns / 2) % 360) + 360) % 360 }; }, false); fSpan.onchange = () => fovEdit((f) => f, true); }
   const rot = $('#rotOn', el);
   if (rot) rot.onchange = () => { const r = $('[data-f=rot]', el); r.disabled = !rot.checked; editField(objs[0].id, { rot: rot.checked ? +r.value : null }, true); };
-  $$('#inspIcons .ib', el).forEach((b) => (b.onclick = () => { editField(objs[0].id, { icon: b.dataset.i }, true); renderInspector(true); }));
+  $$('#inspIcons .sym', el).forEach((b) => (b.onclick = () => { editField(objs[0].id, { icon: b.dataset.i }, true); renderInspector(true); }));
   if ($('#iDel', el)) { $('#iDel', el).onclick = deleteSelection; $('#iDup', el).onclick = duplicateSelection; $('#iCenter', el).onclick = () => centerSel(); }
   if ($('#cDel', el)) $('#cDel', el).onclick = () => { const id = objs[0].id; commit([{ a: 'del', id }]); S.sel = new Set(); renderInspector(true); };
   if ($('#cAtend', el)) $('#cAtend', el).onclick = () => {
     const o = objs[0]; commit([{ a: 'del', id: o.id }]); S.sel = new Set();
-    if (o.type === 'req_arty') placeCall('arty', o.x, o.y, 0, 0, ARTY_R); else { S.callType = 'air'; setTool('call'); toast('Arraste no mapa: entrada → fim da rajada'); }
+    if (o.type === 'req_arty') placeCall('arty', o.x, o.y, 0, 0, ARTY_R); else { S.callType = 'air'; setTool('call'); toast('Arraste no mapa do ponto de entrada até o fim da rajada'); }
     renderInspector(true);
   };
 }
@@ -412,17 +485,17 @@ function renderList() {
   const only = $('#onlyMine').checked, me = S.me.name;
   const n = now();
   const live_ = listObjects().filter((o) => (o.k === 'call' || o.k === 'mark') && !isExpired(o, n)).sort((a, b) => (b.t || 0) - (a.t || 0));
-  const callsHtml = live_.length ? '<div class="hint">Ativos agora</div><div class="ulist">' + live_.map((o) => {
+  const callsHtml = live_.length ? '<h4 class="sub">Ativos agora</h4><div class="ulist">' + live_.map((o) => {
     const call = o.k === 'call', d = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type], left = endTime(o) - n;
     const st = call ? (n - o.t < (o.delay || 0) ? 'chega em ' + fmtAge((o.delay || 0) - (n - o.t)) : 'faltam ' + fmtAge(left)) : 'some em ' + fmtAge(left);
-    return `<div class="it" data-call="${o.id}" style="border-color:${d.color}">${call ? `<div style="font-size:22px;width:32px;text-align:center">${o.type === 'air' ? '✈' : '💥'}</div>` : `<img src="${markIconUrl(o.type)}" alt="">`}<div><b style="color:${d.color}">${esc(d.name)}</b> · ${gridRef(o.x, o.y)}<br><small>${esc(o.by_name || '')} · ${st}</small></div></div>`;
-  }).join('') + '</div><hr style="border-color:#2c3727">' : '';
+    return `<div class="it" data-call="${o.id}"><img src="${markIconUrl(o.type)}" alt=""><div><b>${esc(d.name)} ${gridRef(o.x, o.y)}</b><small>${esc([o.by_name, st].filter(Boolean).join(', '))}</small></div></div>`;
+  }).join('') + '</div><h4 class="sub">Posições</h4>' : '';
   const units = listObjects().filter((o) => o.k === 'unit' && (!only || (me && o.owner === me)))
     .sort((a, b) => (a.owner || '~').localeCompare(b.owner || '~') || (a.label || '').localeCompare(b.label || ''));
   $('#unitList').innerHTML = callsHtml + (units.length ? '<div class="ulist">' + units.map((o) => {
     const ic = ICON_BY_ID[o.icon] || ICON_BY_ID.rifle;
-    return `<div class="it ${me && o.owner === me ? 'mine' : ''}" data-id="${o.id}"><img src="${iconUri(o.icon, o.color)}" alt=""><div><b>${esc(o.label || ic.name)}</b><br><small>${o.owner ? '👤 ' + esc(o.owner) : '— sem jogador —'}${o.note ? ' · ' + esc(o.note.slice(0, 40)) : ''}</small></div></div>`;
-  }).join('') + '</div>' : '<p class="hint">Nenhuma posição ainda. Escolha um ícone na aba "Ícones" e toque no mapa.</p>');
+    return `<div class="it ${me && o.owner === me ? 'mine' : ''}" data-id="${o.id}"><img src="${iconUri(o.icon, o.color)}" alt=""><div><b>${esc(o.label || short(ic.name))} em ${gridRef(o.x, o.y)}</b><small>${esc([o.owner || 'sem jogador', o.note.slice(0, 40)].filter(Boolean).join(', '))}</small></div></div>`;
+  }).join('') + '</div>' : '<p class="hint">Nenhuma posição ainda. Escolha um símbolo na aba Unidades e toque no mapa.</p>');
   $$('#unitList [data-call]').forEach((el) => (el.onclick = () => { const o = S.objects.get(el.dataset.call); if (!o) return; S.sel = new Set([o.id]); centerOn(o.x, o.y, 1.2); redraw(); renderInspector(); showTab('obj'); }));
   $$('#unitList .it').forEach((el) => (el.onclick = () => {
     const o = S.objects.get(el.dataset.id); if (!o) return;
@@ -433,7 +506,7 @@ function renderList() {
 $('#onlyMine').onchange = renderList;
 on('objects', () => {
   clearTimeout(listT);
-  listT = setTimeout(() => { if (activeTab() === 'list') renderList(); if (selKey() !== renderedSel) renderInspector(); }, 120);
+  listT = setTimeout(() => { if (showing('list')) renderList(); if (selKey() !== renderedSel) renderInspector(); }, 120);
 });
 
 // ---------- rede / sala ----------
@@ -441,11 +514,38 @@ let cfg = null, pendingOps = new Map(), flushT = null;
 const net = new Net({ onMessage, onStatus });
 const dsk = window.desktop || null;
 
+// ---------- batalha simulada (carregada só quando alguém usa) ----------
+let simLoad = null;
+const loadSim = () => (simLoad ||= import('./sim/screen.js'));
+const simCtx = {
+  get map() { return S.map; },
+  get grid() { return gridInfo(); },
+  img: () => baseImg,
+  colors: () => ({ sheet: getComputedStyle(document.documentElement).getPropertyValue('--sheet').trim() }),
+  planObjects: () => [...S.objects.values()],
+  netInfo: () => ({ connected: net.isOpen, name: S.me.name }),
+  net: { send: (m) => net.send(m) },
+  toast: (m, ms) => toast(m, ms),
+  onClose: () => redraw(),
+  declined: null,
+};
+function openSim() {
+  closeFlies();
+  if (!baseImg) return toast('Espere o mapa carregar');
+  loadSim().then((x) => x.open(simCtx)).catch((e) => { console.error(e); toast('Não consegui abrir a batalha: ' + e.message, 5000); });
+}
+$('#btnSim').onclick = openSim;
+$('#btnSimTop').onclick = openSim;
+
+function netLabel(st) {
+  if (st === 'open') return `<small>sala</small><b>${esc(String(S.room || '').replace('FM-', ''))}</b><small>${S.users.length} ${S.users.length === 1 ? 'pessoa' : 'pessoas'}</small>`;
+  return st === 'connecting' ? 'Conectando…' : st === 'reconnecting' ? 'Reconectando…' : 'Entrar<span class="hide-m">\u00a0na sala</span>';
+}
 function onStatus(st, msg) {
   const chip = $('#btnNet');
   S.connected = st === 'open';
-  chip.className = 'chip ' + (st === 'open' ? 'on' : st === 'closed' || st === 'error' ? 'off' : 'wait');
-  $('#netTxt').textContent = st === 'open' ? `Sala ${S.room} · ${S.users.length}` : st === 'connecting' ? 'Conectando…' : st === 'reconnecting' ? 'Reconectando…' : 'Offline';
+  chip.className = 'net ' + (st === 'open' ? 'on' : st === 'closed' || st === 'error' ? 'off' : 'wait');
+  $('#netTxt').style.display = 'contents'; $('#netTxt').innerHTML = netLabel(st);
   if (st === 'error' && msg) toast(msg);
   if (st !== 'open') { S.isHost = false; }
   updateRO(); renderRoom();
@@ -463,7 +563,7 @@ function beep() { // beep curto e suave (~0.1 s)
 function alertCall(o) {
   const call = o.k === 'call', d = call ? (CALLS[o.type] || CALLS.arty) : MARKS[o.type]; if (!d) return;
   const verb = call ? 'chamou' : o.type.startsWith('enemy') ? 'sinalizou' : 'ordenou';
-  toast(`${call ? '📡' : o.type.startsWith('enemy') ? '⚠' : '🚩'} ${o.by_name || 'Alguém'} ${verb}: ${d.name} (${gridRef(o.x2 !== undefined && o.two ? o.x2 : o.x, o.two ? o.y2 : o.y)})`, 5000);
+  toast(`${o.by_name || 'Alguém'} ${verb}: ${d.name} (${gridRef(o.x2 !== undefined && o.two ? o.x2 : o.x, o.two ? o.y2 : o.y)})`, 5000);
   beep(); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
   addPing(o.two ? o.x2 : o.x, o.two ? o.y2 : o.y, d.color, '');
 }
@@ -476,8 +576,8 @@ setInterval(() => {
   }
   if (gone) { emit('objects'); renderInspector(true); }
   if (live || gone) redraw();
-  if (!document.hidden && activeTab() === 'list') renderList();
-  if (!document.hidden && activeTab() === 'obj' && S.sel.size === 1) { const o = selObjs()[0]; if (o && (o.k === 'call' || o.k === 'mark')) renderInspector(true); }
+  if (!document.hidden && showing('list')) renderList();
+  if (!document.hidden && showing('obj') && S.sel.size === 1) { const o = selObjs()[0]; if (o && (o.k === 'call' || o.k === 'mark')) renderInspector(true); }
 }, 1000);
 hooks.onCallPlaced = () => { if (net.isOpen) toast('Enviado a todos na sala', 1800); };
 function sendOps(ops) { if (!net.isOpen) return; net.send({ t: 'ops', ops }); }
@@ -490,19 +590,20 @@ let autoT; on('changed', () => { clearTimeout(autoT); autoT = setTimeout(autosav
 
 async function onMessage(m) {
   switch (m.t) {
-    case 'welcome': return onWelcome(m);
+    case 'welcome': await onWelcome(m); if (simLoad) simLoad.then((x) => x.onReconnect()); break;
+    case 'sim': loadSim().then((x) => x.onNet(m, simCtx)).catch((e) => console.error(e)); break;
     case 'icon': registerIcon(m.icon); saveIcons(); buildPalette(); redraw(); break;
     case 'ops': {
       const fresh = m.ops.filter((op) => op.a === 'set' && (op.o.k === 'call' || op.o.k === 'mark') && !S.objects.has(op.o.id) && !S.tomb.has(op.o.id) && now() - (op.o.t || 0) < 15000).map((op) => op.o);
       applyOps(m.ops); redraw(); fresh.forEach(alertCall); break;
     }
-    case 'users': S.users = m.users; $('#netTxt').textContent = `Sala ${S.room} · ${S.users.length}`; renderRoom(); if (activeTab() === 'obj') renderInspector(true); break;
+    case 'users': S.users = m.users; $('#netTxt').innerHTML = netLabel('open'); renderRoom(); if (showing('obj')) renderInspector(true); break;
     case 'map': if (m.map) await setMap(m.map); break;
     case 'settings': S.guestEdit = m.guestEdit; updateRO(); renderRoom(); toast(S.guestEdit ? 'O host liberou a edição para todos' : 'O host travou a edição (somente leitura)'); break;
     case 'ping': addPing(m.x, m.y, m.color, m.name); break;
     case 'cursor': setCursor(m.id, m.x, m.y, m.name, m.gone); break;
     case 'denied': toast('Você não tem permissão para editar nesta sala'); break;
-    case 'kicked': net.close(true); S.users = []; S.room = null; S.joined = false; S.isHost = false; setCursor('*', 0, 0, '', true); onStatus('closed'); renderRoom(); toast('O host removeu você da sala', 5000); break;
+    case 'kicked': if (simLoad) simLoad.then((x) => x.onDisconnect()); net.close(true); S.users = []; S.room = null; S.joined = false; S.isHost = false; setCursor('*', 0, 0, '', true); onStatus('closed'); renderRoom(); toast('O host removeu você da sala', 5000); break;
     case 'error': net.close(true); onStatus('error', m.msg); $('#dNet').showModal(); break;
   }
 }
@@ -518,7 +619,7 @@ async function onWelcome(m) {
     net.send({ t: 'map', map: S.mapRef });
     const all = listObjects().map((o) => ({ a: 'set', o }));
     for (let i = 0; i < all.length; i += 400) net.send({ t: 'ops', ops: all.slice(i, i + 400) });
-    toast('Sala criada — você é o host. Compartilhe o servidor e o código com o grupo.', 4500);
+    toast('Sala criada. Você é o host: compartilhe o código com o grupo.', 4500);
   } else if (rejoin && prevRoom === cfg.room) {
     applyOps([...m.tomb.map(([id, rev]) => ({ a: 'del', id, rev })), ...m.objects.map((o) => ({ a: 'set', o }))]);
     const tm = new Map(m.tomb), up = [];
@@ -569,7 +670,7 @@ $('#btnHostPc').onclick = async () => {
     const r = await dsk.startHost();
     $('#inUrl').value = '127.0.0.1:' + r.port;
     if (!$('#inRoom').value) $('#btnGenRoom').click();
-    $('#hostInfo').innerHTML = 'Servidor ativo. Passe aos jogadores um destes endereços (mesma rede/VPN) e o código da sala:<br><b>' + (r.ips.length ? r.ips.map((ip) => ip + ':' + r.port).join('<br>') : 'nenhum IP de rede encontrado') + '</b><br>Também funciona abrir <code>http://ip:' + r.port + '</code> no navegador.';
+    $('#hostInfo').innerHTML = 'Servidor ligado. ' + (r.ips.length ? 'Na mesma rede, os jogadores podem abrir no navegador:<br><b>' + r.ips.map((ip) => 'http://' + ip + ':' + r.port).join('<br>') + '</b><br>' : '') + 'Para quem está fora, use Abrir para a internet.';
     $('#btnTunnel').hidden = false;
     store.set('hosting', true);
   } catch (e) { toast('Não foi possível hospedar: ' + e.message); }
@@ -582,8 +683,8 @@ $('#btnTunnel').onclick = async () => {
     let code = 'FM-' + ($('#inRoom').value || ''), link = r.url, note = '';
     if (r.code) { code = r.code; $('#inRoom').value = code.slice(3); link = r.link; }
     else { link = r.url + '/?s=' + encodeURIComponent(code); if (r.dirError) note = '<br><small>(diretório de códigos indisponível: ' + esc(r.dirError) + ')</small>'; }
-    const text = "General's Map Planner — entre na sala " + code + ':\n' + link;
-    info.innerHTML = (r.code ? 'Código da sala:<br><b style="font-size:26px;letter-spacing:2px">' + esc(code) + '</b><br>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<br><button id="btnCopyTunnel" class="wide">Copiar convite</button><button id="btnShareTunnel" class="wide">Compartilhar (WhatsApp, etc.)</button><br>Os jogadores tocam no link' + (r.code ? ' ou digitam <b>' + esc(code) + '</b> no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.<br><b>Agora toque em Conectar</b> para entrar na sala como host.';
+    const text = "General's Map Planner: entre na sala " + code + ':\n' + link;
+    info.innerHTML = (r.code ? 'Código da sala<span class="roomcode">' + esc(code.replace('FM-', '')) + '</span>' : '') + 'Link do convite:<br><b>' + esc(link) + '</b>' + note + '<span class="row top-gap"><button id="btnCopyTunnel" class="btn">' + ph('clipboard') + 'Copiar convite</button><button id="btnShareTunnel" class="btn">' + ph('share-network') + 'Compartilhar</button></span>Os jogadores tocam no link' + (r.code ? ' ou digitam os 4 números no app' : '') + ' e só informam o nome. Vale enquanto o app estiver aberto.<br><b>Agora toque em Entrar</b> para abrir a sala como host.';
     $('#btnCopyTunnel').onclick = () => { navigator.clipboard.writeText(text).then(() => toast('Convite copiado'), () => toast('Não foi possível copiar')); };
     $('#btnShareTunnel').onclick = () => { if (navigator.share) navigator.share({ text }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank'); };
   } catch (e) { info.textContent = 'Falhou: ' + e.message; }
@@ -593,19 +694,21 @@ $('#btnTunnel').onclick = async () => {
 function renderRoom() {
   const el = $('#roomInfo'); if (!el) return;
   if (!net.wantOpen) {
-    el.innerHTML = `<p class="hint">Você está <b>offline</b> (plano local). Conecte-se a uma sala para ver e editar as posições junto com o grupo.</p><button class="wide primary" id="rConnect">Conectar a uma sala</button>`;
+    el.innerHTML = `<p class="hint">Você está sem sala: o plano fica só neste aparelho.</p><button class="btn wide primary" id="rConnect">Entrar numa sala</button>`;
     $('#rConnect').onclick = openNet; return;
   }
-  const st = S.connected ? '<span class="badge" style="background:#3fa34d">online</span>' : '<span class="badge">reconectando…</span>';
-  el.innerHTML = `<p>Sala <b>${esc(S.room)}</b> ${st} ${S.isHost ? '<span class="badge">HOST</span>' : ''}</p>
-    <div>${S.users.map((u) => `<div class="user"><span class="dot"></span>${esc(u.name)} ${u.host ? '<span class="badge">host</span>' : ''} ${u.id === S.me.id ? '<small>(você)</small>' : ''}${S.isHost && u.id !== S.me.id ? ` <button class="kick" data-id="${esc(u.id)}" title="Remover da sala">✕ remover</button>` : ''}</div>`).join('') || '<p class="hint">—</p>'}</div>
-    ${S.isHost ? `<hr style="border-color:#374030"><label class="chk"><input type="checkbox" id="rGuest" ${S.guestEdit ? 'checked' : ''}> Convidados podem editar</label>` : ''}
-    <div class="row" style="margin-top:12px"><button id="rPing">📣 Chamar atenção</button><button id="rLeave" class="danger">Sair da sala</button></div>
-    <p class="hint">Dica: segure <b>Alt</b>+clique (PC) ou use a ferramenta 📣 para marcar um ponto que todos veem por alguns segundos.</p>`;
-  el.querySelectorAll('.kick').forEach((b) => { b.onclick = () => { const u = S.users.find((x) => x.id === b.dataset.id); if (u && confirm('Remover ' + u.name + ' da sala? Ele não poderá voltar enquanto a sala existir.')) net.send({ t: 'kick', id: u.id }); }; });
+  const code = String(S.room || '').replace('FM-', '');
+  el.innerHTML = `<span class="roomcode">${esc(code)}</span>
+    <div class="roomline">Código da sala, ${S.connected ? 'conectado' : 'reconectando…'}${S.isHost ? ' <span class="tag">você é o host</span>' : ''}</div>
+    <h3 class="sec">Na sala <small>${S.users.length}</small></h3>
+    <div>${S.users.map((u) => `<div class="user"><span class="who">${esc(u.name)}${u.id === S.me.id ? ' (você)' : ''}</span>${u.host ? '<span class="tag">host</span>' : ''}${S.isHost && u.id !== S.me.id ? `<button class="btn danger kick" data-id="${esc(u.id)}">${ph('x')}Remover</button>` : ''}</div>`).join('')}</div>
+    ${S.isHost ? `<div class="row top-gap"><label class="chk"><input type="checkbox" id="rGuest" ${S.guestEdit ? 'checked' : ''}> Convidados podem editar</label></div>` : ''}
+    <div class="row top-gap"><button id="rPing" class="btn">${ph('megaphone')}Chamar atenção</button><button id="rLeave" class="btn danger">Sair da sala</button></div>
+    <p class="hint">No PC, Alt + clique marca um ponto que todos veem por alguns segundos.</p>`;
+  el.querySelectorAll('.kick').forEach((b) => { b.onclick = () => { const u = S.users.find((x) => x.id === b.dataset.id); if (u && confirm('Remover ' + u.name + ' da sala? Não dá para voltar enquanto a sala existir.')) net.send({ t: 'kick', id: u.id }); }; });
   const g = $('#rGuest'); if (g) g.onchange = () => net.send({ t: 'settings', guestEdit: g.checked });
   $('#rPing').onclick = () => setTool('ping');
-  $('#rLeave').onclick = () => { net.close(); S.users = []; S.room = null; S.joined = false; setCursor('*', 0, 0, '', true); renderRoom(); toast('Você saiu da sala. O plano atual continua salvo neste dispositivo.'); };
+  $('#rLeave').onclick = () => { net.close(); S.users = []; S.room = null; S.joined = false; setCursor('*', 0, 0, '', true); renderRoom(); toast('Você saiu da sala. O plano continua salvo neste aparelho.'); };
 }
 
 // cursores/pings
@@ -622,15 +725,15 @@ async function openShare() {
 $('#btnShare').onclick = openShare;
 $('#btnCopy').onclick = async () => {
   const t = $('#codeOut').value;
-  try { await navigator.clipboard.writeText(t); toast('Código copiado'); } catch { $('#codeOut').select(); document.execCommand && document.execCommand('copy'); toast('Código selecionado — copie manualmente se necessário'); }
+  try { await navigator.clipboard.writeText(t); toast('Código copiado'); } catch { $('#codeOut').select(); document.execCommand && document.execCommand('copy'); toast('Código selecionado. Copie manualmente se precisar.'); }
 };
-$('#btnShareCode').onclick = async () => { try { if (!(await shareText("Plano General's Map Planner", $('#codeOut').value))) toast('Compartilhamento não suportado aqui — use Copiar'); } catch {} };
+$('#btnShareCode').onclick = async () => { try { if (!(await shareText("Plano General's Map Planner", $('#codeOut').value))) toast('Este aparelho não compartilha por aqui. Use Copiar código.'); } catch {} };
 $('#btnSaveFile').onclick = async () => {
   const name = ((S.mapRef && S.mapRef.name) || 'plano').replace(/[^\w\-]+/g, '_').slice(0, 30);
   try { const r = await saveFile(`${name}-${new Date().toISOString().slice(0, 10)}.mgplan`, JSON.stringify(buildPlan({ embedMap: true }))); toast(r === 'downloaded' ? 'Arquivo .mgplan salvo (pasta Downloads)' : 'Escolha para onde enviar o arquivo'); } catch (e) { toast('Erro ao salvar: ' + e.message); }
 };
 async function applyPlan(plan) {
-  if (!canEdit()) return toast('Sala em modo somente leitura — peça ao host para liberar a edição');
+  if (!canEdit()) return toast('Sala em modo somente leitura. Peça ao host para liberar a edição.');
   (plan.icons || []).forEach((i) => { registerIcon(i); if (net.isOpen) net.send({ t: 'icon', icon: i }); }); saveIcons(); buildPalette();
   if (listObjects().length && !confirm('Substituir as marcações atuais pelo plano carregado?')) return;
   if (plan.map && (!S.connected || S.isHost)) await setMap(plan.map, { broadcast: true });
@@ -642,13 +745,12 @@ async function applyPlan(plan) {
 }
 $('#btnLoadCode').onclick = async () => { try { await applyPlan(await codeToPlan($('#codeIn').value)); } catch (e) { toast(e.message); } };
 $('#btnLoadFile').onclick = async () => { const f = await pickFile('.mgplan,.json,application/json,text/plain'); if (!f) return; try { await applyPlan(parsePlan(await readText(f))); } catch (e) { toast(e.message); } };
-$('#btnClear').onclick = () => { if (!canEdit()) return toast('Somente leitura'); if (confirm('Apagar TODAS as marcações?')) { commit([...S.objects.keys()].map((id) => ({ a: 'del', id }))); $('#dShare').close(); } };
 
 // ---------- topo ----------
 function updateUndo() { $('#btnUndo').disabled = !canUndo(); $('#btnRedo').disabled = !canRedo(); }
 $('#btnUndo').onclick = () => { if (canEdit()) undo(); };
 $('#btnRedo').onclick = () => { if (canEdit()) redo(); };
-$('#btnGrid').onclick = () => { S.grid = !S.grid; store.set('grid', S.grid); $('#btnGrid').style.borderColor = S.grid ? 'var(--acc)' : ''; redraw(); };
+$('#btnGrid').onclick = () => { S.grid = !S.grid; store.set('grid', S.grid); $('#btnGrid').setAttribute('aria-pressed', String(S.grid)); redraw(); };
 $('#zIn').onclick = () => zoomAt(1.4); $('#zOut').onclick = () => zoomAt(1 / 1.4); $('#zFit').onclick = fitView;
 
 window.addEventListener('keydown', (e) => {
@@ -670,8 +772,10 @@ $('#cv').addEventListener('pointerdown', (e) => {
 // ---------- início ----------
 (async function init() {
   initCanvas($('#cv'));
+  applyTheme(store.get('theme', 'papel'));
+  document.fonts.load("700 12px 'Archivo Variable'").then(redraw);
   setUi(store.get('uiscale', uiDefault())); setUSize(S.opts.size); buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
-  $('#btnGrid').style.borderColor = S.grid ? 'var(--acc)' : '';
+  $('#btnGrid').setAttribute('aria-pressed', String(S.grid));
   const saved = loadAutosave();
   await setMap(saved && saved.map ? saved.map : { id: BUNDLED[0].id, name: BUNDLED[0].name });
   if (saved && saved.objects) { replaceLocal(saved.objects); resetHistory(); }
@@ -681,7 +785,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
   if (inv) {
     history.replaceState(null, '', location.pathname);
     openNet(); { const c = extractCode(inv); if (c) $('#inRoom').value = c.slice(3); }
-    if (S.me.name || store.get('name', '')) { $('#inName').value = S.me.name || store.get('name', ''); connectNow(); } else { toast('Convite recebido: digite seu nome e toque em Conectar', 5000); $('#inName').focus(); }
+    if (S.me.name || store.get('name', '')) { $('#inName').value = S.me.name || store.get('name', ''); connectNow(); } else { toast('Convite recebido. Digite seu nome e toque em Entrar.', 5000); $('#inName').focus(); }
   }
   window.__mgp = { S, net, setMap }; // útil para depuração/testes
 })();

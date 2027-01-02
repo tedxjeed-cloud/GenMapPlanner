@@ -42,7 +42,7 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
     });
   });
 
-  const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 * 1024 });
+  const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 * 1024, perMessageDeflate: { threshold: 1024 } });
 
   const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
   const usersOf = (r) => [...r.clients.values()].map((c) => ({ id: c.id, name: c.name, host: c.id === r.hostId }));
@@ -128,6 +128,14 @@ function startRelay({ port = 8765, host = '0.0.0.0', webRoot = path.join(__dirna
           for (const [w2, c] of room.clients) if (c.id === String(m.id)) { send(w2, { t: 'kicked' }); room.clients.delete(w2); setTimeout(() => { try { w2.close(); } catch {} }, 100); }
           broadcast(room, { t: 'users', users: usersOf(room) });
           broadcast(room, { t: 'cursor', id: String(m.id), gone: true });
+          break;
+        }
+        case 'sim': {
+          // batalha simulada: o anfitrião e os convidados trocam mensagens; o servidor só repassa
+          const out = { ...m, from: me.id, name: me.name }, to = Array.isArray(m.to) ? new Set(m.to.map(String)) : null;
+          delete out.to;
+          for (const [w2, c] of room.clients) if (w2 !== ws && (!to || to.has(c.id))) send(w2, out);
+          if (m.k === 'lobby') send(ws, { t: 'sim', k: 'ack' });
           break;
         }
         case 'ping':

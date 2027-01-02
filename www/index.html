@@ -3,136 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0f1410">
+<meta name="theme-color" content="#cdd0bf">
 <title>General's Map Planner</title>
 <link rel="icon" href="icon-192.png">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/sim.css" id="simCss">
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
- <symbol id="i-select" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></symbol>
- <symbol id="i-pan" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
- <symbol id="i-unit" viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
- <symbol id="i-draw" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></symbol>
- <symbol id="i-line" viewBox="0 0 24 24"><path d="M5 19L19 5"/></symbol>
- <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></symbol>
- <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></symbol>
- <symbol id="i-block" viewBox="0 0 24 24"><path d="M3 18h18M3 12h18M3 6h18M8 6v6M16 6v6M12 12v6M6 12v6M18 12v6"/></symbol>
- <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/></symbol>
- <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></symbol>
- <symbol id="i-erase" viewBox="0 0 24 24"><path d="M4 16l9-9 6 6-6 6H8z"/><path d="M13 19h7"/></symbol>
- <symbol id="i-ping" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="10" opacity=".45"/></symbol>
- <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-3 4 3 4H5"/></symbol>
- <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -4)"/></symbol>
- <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -4)"/></symbol>
- <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16"/></symbol>
- <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
- <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
- <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
- <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
-</defs></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="ph-sword" viewBox="0 0 256 256"><path d="M216,28H152a12,12,0,0,0-9.33,4.45L79.5,110.51l-4.66-4.65a20,20,0,0,0-28.29,0L29.86,122.55a20,20,0,0,0,0,28.29h0L45,166,23.86,187.17a20,20,0,0,0,0,28.28l16.69,16.69a20,20,0,0,0,28.28,0L90,211l15.17,15.16a20,20,0,0,0,28.29,0l16.69-16.69a20,20,0,0,0,0-28.3l-4.65-4.65,78.06-63.17A12,12,0,0,0,228,104V40A12,12,0,0,0,216,28ZM54.69,212.34l-11-11L62,183l11,11Zm64.61-6L49.65,136.7l11.05-11,69.65,69.65ZM204,98.27l-75.58,61.17L121,152l47.51-47.5a12,12,0,0,0-17-17L104,135l-7.45-7.44L157.73,52H204Z"/></symbol><symbol id="ph-cursor" viewBox="0 0 256 256"><path d="M224.15,179.17l-46.83-46.82,37.93-13.51.76-.3a20,20,0,0,0-1.76-37.27L54.16,29A20,20,0,0,0,29,54.16L81.27,214.24A20,20,0,0,0,118.54,216c.11-.25.21-.5.3-.76l13.51-37.92,46.83,46.82a20,20,0,0,0,28.28,0l16.69-16.68A20,20,0,0,0,224.15,179.17Zm-30.83,25.17-48.48-48.48A20,20,0,0,0,130.7,150a20.66,20.66,0,0,0-3.74.35A20,20,0,0,0,112.35,162c-.11.25-.21.5-.3.76L100.4,195.5,54.29,54.29l141.21,46.1-32.71,11.66c-.26.09-.51.19-.76.3a20,20,0,0,0-6.17,32.48h0l48.49,48.48Z"/></symbol><symbol id="ph-hand-grabbing" viewBox="0 0 256 256"><path d="M188,76a31.85,31.85,0,0,0-11.21,2,32,32,0,0,0-48.79-11A32,32,0,0,0,76,92v16H68a32,32,0,0,0-32,32v12a92,92,0,0,0,184,0V108A32,32,0,0,0,188,76Zm8,76a68,68,0,0,1-136,0V140a8,8,0,0,1,8-8h8v20a12,12,0,0,0,24,0V92a8,8,0,0,1,16,0v28a12,12,0,0,0,24,0V92a8,8,0,0,1,16,0v28a12,12,0,0,0,24,0V108a8,8,0,0,1,16,0Z"/></symbol><symbol id="ph-eraser" viewBox="0 0 256 256"><path d="M216,204H141l86.84-86.84a28,28,0,0,0,0-39.6L186.43,36.19a28,28,0,0,0-39.6,0L28.19,154.82a28,28,0,0,0,0,39.6l30.06,30.07A12,12,0,0,0,66.74,228H216a12,12,0,0,0,0-24ZM163.8,53.16a4,4,0,0,1,5.66,0l41.38,41.38a4,4,0,0,1,0,5.65L160,151l-47-47ZM71.71,204,45.16,177.45a4,4,0,0,1,0-5.65L96,121l47,47-36,36Z"/></symbol><symbol id="ph-broadcast" viewBox="0 0 256 256"><path d="M128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Zm77.39,12.7A83.94,83.94,0,0,1,190.61,184a12,12,0,0,1-17.89-16,59.92,59.92,0,0,0,0-80,12,12,0,0,1,17.89-16,84.07,84.07,0,0,1,14.78,88.7ZM83.28,168a12,12,0,0,1-17.89,16,83.94,83.94,0,0,1,0-112A12,12,0,0,1,83.28,88a59.92,59.92,0,0,0,0,80ZM252,128a123.63,123.63,0,0,1-35.43,86.78A12,12,0,1,1,199.43,198a99.88,99.88,0,0,0,0-140,12,12,0,0,1,17.14-16.8A123.63,123.63,0,0,1,252,128ZM56.57,198a12,12,0,0,1-17.14,16.8,123.89,123.89,0,0,1,0-173.56A12,12,0,0,1,56.57,58a99.88,99.88,0,0,0,0,140Z"/></symbol><symbol id="ph-pencil-simple" viewBox="0 0 256 256"><path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z"/></symbol><symbol id="ph-line-segment" viewBox="0 0 256 256"><path d="M217.47,38.53a36,36,0,0,0-57.95,41l-80,80a36.07,36.07,0,0,0-41,7h0a36,36,0,1,0,58,9.95l80-80a36,36,0,0,0,41-57.95Zm-145,162a12,12,0,1,1,0-17A12,12,0,0,1,72.48,200.5Zm128-128a12,12,0,0,1-17,0h0a12,12,0,1,1,17,0Z"/></symbol><symbol id="ph-arrow-up-right" viewBox="0 0 256 256"><path d="M204,64V168a12,12,0,0,1-24,0V93L72.49,200.49a12,12,0,0,1-17-17L163,76H88a12,12,0,0,1,0-24H192A12,12,0,0,1,204,64Z"/></symbol><symbol id="ph-circle" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212Z"/></symbol><symbol id="ph-square" viewBox="0 0 256 256"><path d="M208,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28Zm-4,176H52V52H204Z"/></symbol><symbol id="ph-text-t" viewBox="0 0 256 256"><path d="M212,56V88a12,12,0,0,1-24,0V68H140V188h20a12,12,0,0,1,0,24H96a12,12,0,0,1,0-24h20V68H68V88a12,12,0,0,1-24,0V56A12,12,0,0,1,56,44H200A12,12,0,0,1,212,56Z"/></symbol><symbol id="ph-wall" viewBox="0 0 256 256"><path d="M224,44H32A12,12,0,0,0,20,56V200a12,12,0,0,0,12,12H224a12,12,0,0,0,12-12V56A12,12,0,0,0,224,44ZM92,140V116h72v24Zm-48,0V116H68v24Zm144-24h24v24H188Zm24-24H140V68h72ZM116,68V92H44V68ZM44,164h72v24H44Zm96,24V164h72v24Z"/></symbol><symbol id="ph-arrow-u-up-left" viewBox="0 0 256 256"><path d="M236,144a68.07,68.07,0,0,1-68,68H80a12,12,0,0,1,0-24h88a44,44,0,0,0,0-88H61l27.52,27.51a12,12,0,0,1-17,17l-48-48a12,12,0,0,1,0-17l48-48a12,12,0,1,1,17,17L61,76H168A68.08,68.08,0,0,1,236,144Z"/></symbol><symbol id="ph-arrow-u-up-right" viewBox="0 0 256 256"><path d="M167.51,127.51,195,100H88a44,44,0,0,0,0,88h88a12,12,0,0,1,0,24H88A68,68,0,0,1,88,76H195L167.51,48.49a12,12,0,1,1,17-17l48,48a12,12,0,0,1,0,17l-48,48a12,12,0,0,1-17-17Z"/></symbol><symbol id="ph-dots-three-vertical" viewBox="0 0 256 256"><path d="M112,60a16,16,0,1,1,16,16A16,16,0,0,1,112,60Zm16,52a16,16,0,1,0,16,16A16,16,0,0,0,128,112Zm0,68a16,16,0,1,0,16,16A16,16,0,0,0,128,180Z"/></symbol><symbol id="ph-grid-nine" viewBox="0 0 256 256"><path d="M216,44H40A20,20,0,0,0,20,64V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V64A20,20,0,0,0,216,44ZM108,140V116h40v24Zm40,24v24H108V164ZM44,116H84v24H44Zm64-24V68h40V92Zm64,24h40v24H172Zm40-24H172V68h40ZM84,68V92H44V68ZM44,164H84v24H44Zm128,24V164h40v24Z"/></symbol><symbol id="ph-floppy-disk" viewBox="0 0 256 256"><path d="M222.14,69.17,186.83,33.86A19.86,19.86,0,0,0,172.69,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V83.31A19.86,19.86,0,0,0,222.14,69.17ZM164,204H92V160h72Zm40,0H188V156a20,20,0,0,0-20-20H88a20,20,0,0,0-20,20v48H52V52H171l33,33ZM164,84a12,12,0,0,1-12,12H96a12,12,0,0,1,0-24h56A12,12,0,0,1,164,84Z"/></symbol><symbol id="ph-trash" viewBox="0 0 256 256"><path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"/></symbol><symbol id="ph-map-trifold" viewBox="0 0 256 256"><path d="M231.38,46.54a12,12,0,0,0-10.29-2.18L161.4,59.28l-60-30a12,12,0,0,0-8.28-.91l-64,16A12,12,0,0,0,20,56V200a12,12,0,0,0,14.91,11.64L94.6,196.72l60,30a12,12,0,0,0,8.28.91l64-16A12,12,0,0,0,236,200V56A12,12,0,0,0,231.38,46.54ZM108,59.42l40,20V196.58l-40-20Zm-64,6,40-10V174.63l-40,10ZM212,190.63l-40,10V81.37l40-10Z"/></symbol><symbol id="ph-plus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></symbol><symbol id="ph-minus" viewBox="0 0 256 256"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z"/></symbol><symbol id="ph-corners-out" viewBox="0 0 256 256"><path d="M220,48V88a12,12,0,0,1-24,0V60H168a12,12,0,0,1,0-24h40A12,12,0,0,1,220,48ZM88,196H60V168a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H88a12,12,0,0,0,0-24Zm120-40a12,12,0,0,0-12,12v28H168a12,12,0,0,0,0,24h40a12,12,0,0,0,12-12V168A12,12,0,0,0,208,156ZM88,36H48A12,12,0,0,0,36,48V88a12,12,0,0,0,24,0V60H88a12,12,0,0,0,0-24Z"/></symbol><symbol id="ph-caret-down" viewBox="0 0 256 256"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></symbol><symbol id="ph-caret-up" viewBox="0 0 256 256"><path d="M216.49,168.49a12,12,0,0,1-17,0L128,97,56.49,168.49a12,12,0,0,1-17-17l80-80a12,12,0,0,1,17,0l80,80A12,12,0,0,1,216.49,168.49Z"/></symbol><symbol id="ph-bomb" viewBox="0 0 256 256"><path d="M244,28a12,12,0,0,0-12,12A48.71,48.71,0,0,1,228.67,56C224.23,66.64,217.43,68,212,68c-8.81,0-14.91-8.5-23.91-22.49C178.5,30.58,166.55,12,144,12c-18.14,0-32,9.78-39.14,27.54A68.26,68.26,0,0,0,101.27,52H88A20,20,0,0,0,68,72v7.18A92,92,0,0,0,112,252h1.66A92,92,0,0,0,156,79.18V72a20,20,0,0,0-20-20H125.93a40.89,40.89,0,0,1,1.4-4c4.44-10.62,11.24-12,16.67-12,8.81,0,14.91,8.5,23.91,22.49C177.5,73.42,189.45,92,212,92c18.14,0,32-9.78,39.14-27.54A71.91,71.91,0,0,0,256,40,12,12,0,0,0,244,28ZM139.2,97.65a68,68,0,1,1-54.4,0,12,12,0,0,0,7.2-11V76h19.5c.17,0,.33,0,.5,0s.34,0,.51,0H132V86.66A12,12,0,0,0,139.2,97.65ZM111.45,201.76A12,12,0,0,1,100,210.17a12.2,12.2,0,0,1-3.6-.55A51.79,51.79,0,0,1,60,160a12,12,0,0,1,24,0,27.89,27.89,0,0,0,19.6,26.72A12,12,0,0,1,111.45,201.76Z"/></symbol><symbol id="ph-airplane-tilt" viewBox="0 0 256 256"><path d="M190,115.31,217.21,89.7l.26-.26a36,36,0,0,0-50.91-50.91c-.09.08-.17.17-.26.26L140.69,66,60.1,36.71A12,12,0,0,0,47.52,39.5l-24,24A12,12,0,0,0,25.34,82l59.83,39.88L75,132H56a12,12,0,0,0-8.48,3.51l-24,24a12,12,0,0,0,4,19.62l35.23,14.1,14.06,35.14.09.22a12,12,0,0,0,19.76,3.7l23.81-23.81A12,12,0,0,0,124,200V181l10.13-10.13L174,230.65a12,12,0,0,0,18.47,1.83l24-24a12,12,0,0,0,2.79-12.59Zm-4.11,89.85L146,145.33a12,12,0,0,0-8.8-5.28A11.66,11.66,0,0,0,136,140a12,12,0,0,0-8.49,3.52l-24,24A12,12,0,0,0,100,176v19l-7.62,7.62-9.24-23.1a12,12,0,0,0-6.69-6.69l-23.1-9.24L61,156H80a12,12,0,0,0,8.48-3.51l24-24A12,12,0,0,0,110.66,110L50.84,70.12l8.24-8.25,80.83,29.39a12,12,0,0,0,12.84-3.05l30.89-32.82a12,12,0,0,1,17,17l-32.82,30.89a12,12,0,0,0-3.06,12.84l29.4,80.82Z"/></symbol><symbol id="ph-copy" viewBox="0 0 256 256"><path d="M216,28H88A12,12,0,0,0,76,40V76H40A12,12,0,0,0,28,88V216a12,12,0,0,0,12,12H168a12,12,0,0,0,12-12V180h36a12,12,0,0,0,12-12V40A12,12,0,0,0,216,28ZM156,204H52V100H156Zm48-48H180V88a12,12,0,0,0-12-12H100V52H204Z"/></symbol><symbol id="ph-crosshair-simple" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm12,191.13V184a12,12,0,0,0-24,0v27.13A84.18,84.18,0,0,1,44.87,140H72a12,12,0,0,0,0-24H44.87A84.18,84.18,0,0,1,116,44.87V72a12,12,0,0,0,24,0V44.87A84.18,84.18,0,0,1,211.13,116H184a12,12,0,0,0,0,24h27.13A84.18,84.18,0,0,1,140,211.13Z"/></symbol><symbol id="ph-share-network" viewBox="0 0 256 256"><path d="M176,156a43.78,43.78,0,0,0-29.09,11L106.1,140.8a44.07,44.07,0,0,0,0-25.6L146.91,89a43.83,43.83,0,1,0-13-20.17L93.09,95a44,44,0,1,0,0,65.94L133.9,187.2A44,44,0,1,0,176,156Zm0-120a20,20,0,1,1-20,20A20,20,0,0,1,176,36ZM64,148a20,20,0,1,1,20-20A20,20,0,0,1,64,148Zm112,72a20,20,0,1,1,20-20A20,20,0,0,1,176,220Z"/></symbol><symbol id="ph-paper-plane-tilt" viewBox="0 0 256 256"><path d="M230.14,25.86a20,20,0,0,0-19.57-5.11l-.22.07L18.44,79a20,20,0,0,0-3.06,37.25L99,157l40.71,83.65a19.81,19.81,0,0,0,18,11.38c.57,0,1.15,0,1.73-.07A19.82,19.82,0,0,0,177,237.56L235.18,45.65a1.42,1.42,0,0,0,.07-.22A20,20,0,0,0,230.14,25.86ZM156.91,221.07l-34.37-70.64,46-45.95a12,12,0,0,0-17-17l-46,46L34.93,99.09,210,46Z"/></symbol><symbol id="ph-clipboard" viewBox="0 0 256 256"><path d="M200,28H165.47a51.88,51.88,0,0,0-74.94,0H56A20,20,0,0,0,36,48V216a20,20,0,0,0,20,20H200a20,20,0,0,0,20-20V48A20,20,0,0,0,200,28ZM155.71,60H100.29a28,28,0,0,1,55.42,0ZM196,212H60V52H77.41A52.13,52.13,0,0,0,76,64v8A12,12,0,0,0,88,84h80a12,12,0,0,0,12-12V64a52.13,52.13,0,0,0-1.41-12H196Z"/></symbol><symbol id="ph-folder-open" viewBox="0 0 256 256"><path d="M248.23,112.31A20,20,0,0,0,232,104H220V88a20,20,0,0,0-20-20H132L105.34,48a20.12,20.12,0,0,0-12-4H40A20,20,0,0,0,20,64V208a12,12,0,0,0,12,12H211.1a12,12,0,0,0,11.33-8l28.49-81.47.06-.17A20,20,0,0,0,248.23,112.31ZM92,68l28.8,21.6A12,12,0,0,0,128,92h68v12H69.77a20,20,0,0,0-18.94,13.58L44,137.15V68ZM202.59,196H48.89l23.72-68H226.37Z"/></symbol><symbol id="ph-dice-five" viewBox="0 0 256 256"><path d="M192,28H64A36,36,0,0,0,28,64V192a36,36,0,0,0,36,36H192a36,36,0,0,0,36-36V64A36,36,0,0,0,192,28Zm12,164a12,12,0,0,1-12,12H64a12,12,0,0,1-12-12V64A12,12,0,0,1,64,52H192a12,12,0,0,1,12,12ZM104,88A16,16,0,1,1,88,72,16,16,0,0,1,104,88Zm40,40a16,16,0,1,1-16-16A16,16,0,0,1,144,128Zm40-40a16,16,0,1,1-16-16A16,16,0,0,1,184,88Zm-80,80a16,16,0,1,1-16-16A16,16,0,0,1,104,168Zm80,0a16,16,0,1,1-16-16A16,16,0,0,1,184,168Z"/></symbol><symbol id="ph-desktop" viewBox="0 0 256 256"><path d="M208,36H48A28,28,0,0,0,20,64V172a28,28,0,0,0,28,28h68v12H96a12,12,0,0,0,0,24h64a12,12,0,0,0,0-24H140V200h68a28,28,0,0,0,28-28V64A28,28,0,0,0,208,36ZM48,60H208a4,4,0,0,1,4,4v72H44V64A4,4,0,0,1,48,60ZM208,176H48a4,4,0,0,1-4-4V160H212v12A4,4,0,0,1,208,176Z"/></symbol><symbol id="ph-globe" viewBox="0 0 256 256"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,187a113.4,113.4,0,0,1-20.39-35h40.82a116.94,116.94,0,0,1-10,20.77A108.61,108.61,0,0,1,128,207Zm-26.49-59a135.42,135.42,0,0,1,0-40h53a135.42,135.42,0,0,1,0,40ZM44,128a83.49,83.49,0,0,1,2.43-20H77.25a160.63,160.63,0,0,0,0,40H46.43A83.49,83.49,0,0,1,44,128Zm84-79a113.4,113.4,0,0,1,20.39,35H107.59a116.94,116.94,0,0,1,10-20.77A108.61,108.61,0,0,1,128,49Zm50.73,59h30.82a83.52,83.52,0,0,1,0,40H178.75a160.63,160.63,0,0,0,0-40Zm20.77-24H173.71a140.82,140.82,0,0,0-15.5-34.36A84.51,84.51,0,0,1,199.52,84ZM97.79,49.64A140.82,140.82,0,0,0,82.29,84H56.48A84.51,84.51,0,0,1,97.79,49.64ZM56.48,172H82.29a140.82,140.82,0,0,0,15.5,34.36A84.51,84.51,0,0,1,56.48,172Zm101.73,34.36A140.82,140.82,0,0,0,173.71,172h25.81A84.51,84.51,0,0,1,158.21,206.36Z"/></symbol><symbol id="ph-image" viewBox="0 0 256 256"><path d="M144,96a16,16,0,1,1,16,16A16,16,0,0,1,144,96Zm92-40V200a20,20,0,0,1-20,20H40a20,20,0,0,1-20-20V56A20,20,0,0,1,40,36H216A20,20,0,0,1,236,56ZM44,60v79.72l33.86-33.86a20,20,0,0,1,28.28,0L147.31,147l17.18-17.17a20,20,0,0,1,28.28,0L212,149.09V60Zm0,136H162.34L92,125.66l-48,48Zm168,0V183l-33.37-33.37L164.28,164l32,32Z"/></symbol><symbol id="ph-moon" viewBox="0 0 256 256"><path d="M236.37,139.4a12,12,0,0,0-12-3A84.07,84.07,0,0,1,119.6,31.59a12,12,0,0,0-15-15A108.86,108.86,0,0,0,49.69,55.07,108,108,0,0,0,136,228a107.09,107.09,0,0,0,64.93-21.69,108.86,108.86,0,0,0,38.44-54.94A12,12,0,0,0,236.37,139.4Zm-49.88,47.74A84,84,0,0,1,68.86,69.51,84.93,84.93,0,0,1,92.27,48.29Q92,52.13,92,56A108.12,108.12,0,0,0,200,164q3.87,0,7.71-.27A84.79,84.79,0,0,1,186.49,187.14Z"/></symbol><symbol id="ph-sun" viewBox="0 0 256 256"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></symbol><symbol id="ph-eye" viewBox="0 0 256 256"><path d="M251,123.13c-.37-.81-9.13-20.26-28.48-39.61C196.63,57.67,164,44,128,44S59.37,57.67,33.51,83.52C14.16,102.87,5.4,122.32,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212s68.63-13.66,94.48-39.51c19.36-19.35,28.12-38.79,28.49-39.61A12.08,12.08,0,0,0,251,123.13Zm-46.06,33C183.47,177.27,157.59,188,128,188s-55.47-10.73-76.91-31.88A130.36,130.36,0,0,1,29.52,128,130.45,130.45,0,0,1,51.09,99.89C72.54,78.73,98.41,68,128,68s55.46,10.73,76.91,31.89A130.36,130.36,0,0,1,226.48,128,130.45,130.45,0,0,1,204.91,156.12ZM128,84a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,84Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,148Z"/></symbol><symbol id="ph-eye-slash" viewBox="0 0 256 256"><path d="M56.88,31.93A12,12,0,1,0,39.12,48.07l16,17.65C20.67,88.66,5.72,121.58,5,123.13a12.08,12.08,0,0,0,0,9.75c.37.82,9.13,20.26,28.49,39.61C59.37,198.34,92,212,128,212a131.34,131.34,0,0,0,51-10l20.09,22.1a12,12,0,0,0,17.76-16.14ZM128,188c-29.59,0-55.47-10.73-76.91-31.88A130.69,130.69,0,0,1,29.52,128c5.27-9.31,18.79-29.9,42-44.29l90.09,99.11A109.33,109.33,0,0,1,128,188Zm123-55.12c-.36.81-9,20-28,39.16a12,12,0,1,1-17-16.9A130.48,130.48,0,0,0,226.48,128a130.36,130.36,0,0,0-21.57-28.12C183.46,78.73,157.59,68,128,68c-3.35,0-6.7.14-10,.42a12,12,0,1,1-2-23.91c3.93-.34,8-.51,12-.51,36,0,68.63,13.67,94.49,39.52,19.35,19.35,28.11,38.8,28.48,39.61A12.08,12.08,0,0,1,251,132.88Z"/></symbol><symbol id="ph-megaphone" viewBox="0 0 256 256"><path d="M252,120a52.06,52.06,0,0,0-52-52H160.32c-3.44-.21-52.6-4-99.46-43.3A20,20,0,0,0,28,40V200a19.8,19.8,0,0,0,11.54,18.12,19.86,19.86,0,0,0,21.32-2.81A192.92,192.92,0,0,1,144,174.47v26.2a20,20,0,0,0,8.9,16.64,11.35,11.35,0,0,0,1.39.8l14.44,7.06A20,20,0,0,0,198.37,213l11.09-41.82A52.07,52.07,0,0,0,252,120ZM52,191.63V48.4c36.17,28.07,72.17,38.1,92,41.66V150C124.17,153.52,88.17,163.55,52,191.63ZM176.39,202.2,168,198.1V172h16.4ZM200,148H168V92h32a28,28,0,1,1,0,56Z"/></symbol><symbol id="ph-x" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol><symbol id="ph-check" viewBox="0 0 256 256"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></symbol><symbol id="ph-flag-banner" viewBox="0 0 256 256"><path d="M242.15,49.59A12,12,0,0,0,232,44H40a12,12,0,0,0-8.48,20.49L71,104,31.52,143.51A12,12,0,0,0,40,164H167.28l-26.11,54.84a12,12,0,1,0,21.66,10.32l80-168A12,12,0,0,0,242.15,49.59ZM178.71,140H69l27.52-27.52a12,12,0,0,0,0-17L69,68H213Z"/></symbol><symbol id="ph-download-simple" viewBox="0 0 256 256"><path d="M228,144v64a12,12,0,0,1-12,12H40a12,12,0,0,1-12-12V144a12,12,0,0,1,24,0v52H204V144a12,12,0,0,1,24,0Zm-108.49,8.49a12,12,0,0,0,17,0l40-40a12,12,0,0,0-17-17L140,115V32a12,12,0,0,0-24,0v83L96.49,95.51a12,12,0,0,0-17,17Z"/></symbol></svg>
 <div id="app">
   <header id="top">
-    <div class="brand"><span class="logo">◈</span><span class="bn">General's <b>Map Planner</b></span></div>
-    <button id="btnMap" class="btn" title="Mapa e resolução"><svg class="ico"><use href="#i-map"/></svg><span id="mapName" class="trunc">Mapa</span></button>
+    <img class="crest" src="icon-192.png" alt="">
+    <span class="wordmark">General's<br>Map Planner</span>
+    <button id="btnMap" class="sheetname" title="Trocar mapa e resolução"><span id="mapName">Mapa</span><svg class="ico"><use href="#ph-caret-down"/></svg></button>
     <span class="sp"></span>
-    <div class="grp">
-      <button id="btnUndo" class="btn ib2" title="Desfazer (Ctrl+Z)"><svg class="ico"><use href="#i-undo"/></svg></button>
-      <button id="btnRedo" class="btn ib2" title="Refazer (Ctrl+Y)"><svg class="ico"><use href="#i-redo"/></svg></button>
-      <button id="btnGrid" class="btn ib2" title="Grade de coordenadas"><svg class="ico"><use href="#i-grid"/></svg></button>
+    <button id="btnSimTop" class="btn hide-m" title="Simular batalha"><svg class="ico"><use href="#ph-sword"/></svg>Simular batalha</button>
+    <button id="btnUndo" class="icb" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg class="ico"><use href="#ph-arrow-u-up-left"/></svg></button>
+    <button id="btnRedo" class="icb" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg class="ico"><use href="#ph-arrow-u-up-right"/></svg></button>
+    <div class="more">
+      <button id="btnMore" class="icb" title="Mais opções" aria-label="Mais opções" aria-haspopup="true"><svg class="ico"><use href="#ph-dots-three-vertical"/></svg></button>
+      <div id="moreMenu" class="fly" hidden>
+        <button id="btnGrid" class="mi" aria-pressed="false"><svg class="ico"><use href="#ph-grid-nine"/></svg>Linhas da grade</button>
+        <button id="btnSim" class="mi"><svg class="ico"><use href="#ph-sword"/></svg>Simular batalha</button>
+        <button id="btnShare" class="mi"><svg class="ico"><use href="#ph-floppy-disk"/></svg>Salvar ou carregar plano</button>
+        <button id="btnTheme" class="mi" aria-pressed="false"><svg class="ico"><use href="#ph-moon"/></svg>Modo noite</button>
+        <button id="btnClear" class="mi danger"><svg class="ico"><use href="#ph-trash"/></svg>Limpar tudo</button>
+      </div>
     </div>
-    <button id="btnShare" class="btn" title="Salvar / carregar / compartilhar plano"><svg class="ico"><use href="#i-save"/></svg><span class="hide-m">Plano</span></button>
-    <button id="btnClear" class="btn warn" title="Limpar tudo (todas as marcações)"><svg class="ico"><use href="#i-trash"/></svg><span class="hide-m">Limpar tudo</span></button>
-    <button id="btnNet" class="chip off" title="Sala / conexão"><i class="dot"></i><span id="netTxt">Offline</span></button>
+    <button id="btnNet" class="net off" title="Sala / conexão"><i class="dot"></i><span id="netTxt">Entrar<span class="hide-m">&nbsp;na sala</span></span></button>
   </header>
 
   <div id="main">
     <nav id="tools" aria-label="Ferramentas">
-      <button data-tool="select" title="Selecionar / mover (V)"><svg class="ico"><use href="#i-select"/></svg></button>
-      <button data-tool="pan" title="Arrastar mapa (H) — ou use dois dedos"><svg class="ico"><use href="#i-pan"/></svg></button>
-      <i class="sepv"></i>
-      <button data-tool="unit" title="Colocar unidade (U)"><svg class="ico"><use href="#i-unit"/></svg></button>
-      <button data-tool="mark" title="Ordens e sinais (clique direito também abre)"><svg class="ico"><use href="#i-flag"/></svg></button>
-      <i class="sepv"></i>
-      <button data-tool="draw" title="Mão livre (P)"><svg class="ico"><use href="#i-draw"/></svg></button>
-      <button data-tool="line" title="Linha (L)"><svg class="ico"><use href="#i-line"/></svg></button>
-      <button data-tool="arrow" title="Seta de movimento (A)"><svg class="ico"><use href="#i-arrow"/></svg></button>
-      <button data-tool="circle" title="Área circular (O)"><svg class="ico"><use href="#i-circle"/></svg></button>
-      <button data-tool="rect" title="Área quadrada (R)"><svg class="ico"><use href="#i-rect"/></svg></button>
-      <button data-tool="block" title="Obstáculo de visão (B): bloqueia o campo de visão dos cones"><svg class="ico"><use href="#i-block"/></svg></button>
-      <button data-tool="text" title="Texto (T)"><svg class="ico"><use href="#i-text"/></svg></button>
-      <i class="sepv"></i>
-      <button data-tool="erase" title="Borracha (E)"><svg class="ico"><use href="#i-erase"/></svg></button>
-      <button data-tool="ping" title="Chamar atenção no mapa (G)"><svg class="ico"><use href="#i-ping"/></svg></button>
+      <button data-group="sel" class="grp-b" title="Selecionar ou mover (V). Toque de novo para arrastar o mapa"><svg class="ico"><use href="#ph-cursor"/></svg><span>Selecionar</span></button>
+      <button data-tool="unit" title="Colocar unidade (U)"><img id="toolUnit" alt=""><span>Unidade</span></button>
+      <button data-tool="mark" title="Ordens e sinais"><img id="toolMark" alt=""><span>Ordens</span></button>
+      <button data-group="draw" class="grp-b" title="Linhas, formas, texto e obstáculos"><svg class="ico"><use href="#ph-arrow-up-right"/></svg><span>Desenhar</span></button>
+      <button data-tool="erase" title="Apagar (E)"><svg class="ico"><use href="#ph-eraser"/></svg><span>Apagar</span></button>
+      <button data-tool="ping" title="Chamar atenção no mapa (G)"><svg class="ico"><use href="#ph-broadcast"/></svg><span>Ping</span></button>
     </nav>
 
     <div id="stage">
       <canvas id="cv"></canvas>
       <div id="toolHint" hidden></div>
       <div id="zoomCtl">
-        <button id="zIn" class="btn ib2">+</button><button id="zOut" class="btn ib2">−</button><button id="zFit" class="btn ib2" title="Ajustar à tela">⛶</button>
+        <button id="zIn" title="Aproximar" aria-label="Aproximar"><svg class="ico"><use href="#ph-plus"/></svg></button>
+        <button id="zOut" title="Afastar" aria-label="Afastar"><svg class="ico"><use href="#ph-minus"/></svg></button>
+        <button id="zFit" title="Ver o mapa inteiro" aria-label="Ver o mapa inteiro"><svg class="ico"><use href="#ph-corners-out"/></svg></button>
       </div>
       <div id="roBadge" hidden></div>
       <div id="busy" hidden><div class="spin"></div><span id="busyTxt">Processando mapa…</span></div>
       <div id="ctx" class="ctx" hidden></div>
     </div>
 
+    <div id="selFly" class="fly toolfly" hidden>
+      <div class="fgrid two">
+        <button data-tool="select"><svg class="ico"><use href="#ph-cursor"/></svg><span>Selecionar</span></button>
+        <button data-tool="pan"><svg class="ico"><use href="#ph-hand-grabbing"/></svg><span>Mover mapa</span></button>
+      </div>
+    </div>
+    <div id="drawFly" class="fly toolfly" hidden>
+      <div class="fgrid">
+        <button data-tool="draw"><svg class="ico"><use href="#ph-pencil-simple"/></svg><span>Mão livre</span></button>
+        <button data-tool="line"><svg class="ico"><use href="#ph-line-segment"/></svg><span>Linha</span></button>
+        <button data-tool="arrow"><svg class="ico"><use href="#ph-arrow-up-right"/></svg><span>Seta</span></button>
+        <button data-tool="text"><svg class="ico"><use href="#ph-text-t"/></svg><span>Texto</span></button>
+        <button data-tool="circle"><svg class="ico"><use href="#ph-circle"/></svg><span>Círculo</span></button>
+        <button data-tool="rect"><svg class="ico"><use href="#ph-square"/></svg><span>Quadrado</span></button>
+        <button data-tool="block"><svg class="ico"><use href="#ph-wall"/></svg><span>Obstáculo</span></button>
+      </div>
+      <div id="bsRow" class="seg" hidden><button data-bs="wall" class="on">Parede</button><button data-bs="rect">Bloco</button><button data-bs="at">Anti-blindado</button></div>
+      <div class="colors" id="colorRow2"></div>
+      <div class="row"><label class="grow">Espessura <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label><label class="chk"><input type="checkbox" id="optDash"> tracejado</label></div>
+    </div>
+
     <aside id="panel">
       <div class="tabs">
         <button data-tab="units" class="on">Unidades</button>
         <button data-tab="orders">Ordens</button>
-        <button data-tab="draw">Desenho</button>
-        <button data-tab="obj">Objeto</button>
-        <button data-tab="list">Lista</button>
+        <button data-tab="edit">Editar</button>
         <button data-tab="room">Sala</button>
-        <button id="panelToggle" class="only-m" title="Recolher / abrir painel" aria-label="Recolher painel"><svg class="ico"><use href="#i-chev"/></svg></button>
+        <button id="panelToggle" class="only-m" title="Recolher ou abrir o painel" aria-label="Recolher ou abrir o painel"><svg class="ico"><use href="#ph-caret-down"/></svg></button>
       </div>
-      <div class="colorbar"><div class="row colors" id="colorRow"></div></div>
+      <div class="colorbar"><div class="colors" id="colorRow"></div></div>
       <div class="tabbody">
         <section id="tab-units">
-          <div class="row"><label class="grow">Nome dos próximos ícones <input id="nextLabel" maxlength="30" placeholder="Ex.: Alpha-1 (numera sozinho)" autocomplete="off"></label><label class="chk"><input type="checkbox" id="showLabels" checked> mostrar nomes</label></div>
-          <div class="row"><label class="grow">Tamanho do ícone <span class="inline"><input type="range" id="optSize" min="0.1" max="2" step="0.05" value="0.35"><input type="number" id="optSizeNum" min="0.05" max="5" step="0.05" value="0.35" class="num" title="Digite o valor"></span></label></div>
-          <button id="btnAddIcon" class="btn wide">＋ Adicionar ícone próprio</button>
           <div id="palette"></div>
+          <details id="iconOpts">
+            <summary>Nome e tamanho dos próximos <b id="sizeNow"></b></summary>
+            <div class="row"><label class="grow">Nome <input id="nextLabel" maxlength="30" placeholder="Ex.: Alpha-1 (numera sozinho)" autocomplete="off"></label></div>
+            <div class="row"><label class="grow">Tamanho <span class="inline"><input type="range" id="optSize" min="0.1" max="2" step="0.05" value="0.35"><input type="number" id="optSizeNum" min="0.05" max="5" step="0.05" value="0.35" class="num" title="Digite o valor"></span></label></div>
+            <div class="row"><label class="chk"><input type="checkbox" id="showLabels" checked> Mostrar nomes no mapa</label></div>
+          </details>
+          <button id="btnAddIcon" class="btn wide"><svg class="ico"><use href="#ph-plus"/></svg>Adicionar ícone próprio</button>
         </section>
 
         <section id="tab-orders" hidden>
-          <div class="card">
-            <h4>Ordens para a equipe <small>somem em 1 min</small></h4>
-            <div class="chips" id="ordGrid"></div>
-            <p class="hint">Toque numa ordem e depois no mapa. Todos veem o ícone com contagem regressiva. <b>Dica:</b> clique direito (ou segure o dedo) no mapa abre um menu rápido.</p>
+          <h3 class="sec">Ordens <small>somem em 1 minuto</small></h3>
+          <div class="legend" id="ordGrid"></div>
+          <h3 class="sec">Inimigo <small>some em 1 minuto</small></h3>
+          <div class="legend" id="sigGrid"></div>
+          <h3 class="sec">Apoio de fogo</h3>
+          <div class="fire">
+            <button id="callArty" class="btn callbtn"><svg class="ico"><use href="#ph-bomb"/></svg>Artilharia</button>
+            <button id="callAir" class="btn callbtn"><svg class="ico"><use href="#ph-airplane-tilt"/></svg>Rajada aérea</button>
           </div>
-          <div class="card">
-            <h4>Sinais de inimigo <small>somem em 1 min · tamanho 0,20</small></h4>
-            <div class="chips" id="sigGrid"></div>
-          </div>
-          <div class="card">
-            <h4>Apoio de fogo <small>para o radioman</small></h4>
-            <div class="row"><button id="callArty" class="btn callbtn">Artilharia</button><button id="callAir" class="btn callbtn">Rajada aérea</button></div>
-            <p class="hint" id="callHelp"></p>
-            <details><summary>Tempos (segundos) — estimados, ajuste ao jogo</summary>
-              <div class="tgrid">
-                <label>Artilharia: chega em <input type="number" id="tArtyD" min="0" max="600" class="num"></label>
-                <label>Artilharia: dura <input type="number" id="tArtyL" min="1" max="600" class="num"></label>
-                <label>Rajada: chega em <input type="number" id="tAirD" min="0" max="600" class="num"></label>
-                <label>Rajada: dura <input type="number" id="tAirL" min="1" max="600" class="num"></label>
-              </div>
-              <p class="hint">O marcador mostra a contagem até começar e, depois, o tempo que falta; ao acabar, some sozinho do mapa.</p>
-            </details>
-          </div>
-        </section>
-
-        <section id="tab-draw" hidden>
-          <div class="row"><label class="grow">Espessura da linha <input type="range" id="optWidth" min="2" max="14" step="1" value="4"></label><label class="chk"><input type="checkbox" id="optDash"> tracejado</label></div>
-          <div class="field">Obstáculos de visão <small class="hint">(ferramenta ▦ na barra lateral)</small>
-            <div class="row"><button class="chip on" data-bs="wall">Parede (arraste uma linha)</button><button class="chip" data-bs="rect">Bloco (arraste uma área)</button></div></div>
-          <p class="hint">Use as ferramentas da barra lateral: mão livre, linha, seta, círculo, quadrado e texto. A cor vem da paleta acima. Para mover/editar, use ↖ e toque no desenho.</p>
-          <div class="row"><button id="btnClear2" class="btn warn wide">Limpar tudo</button></div>
+          <p class="hint" id="callHelp"></p>
+          <details>
+            <summary>Tempos do apoio de fogo</summary>
+            <div class="tgrid">
+              <label>Artilharia chega em (s)<input type="number" id="tArtyD" min="0" max="600"></label>
+              <label>Artilharia dura (s)<input type="number" id="tArtyL" min="1" max="600"></label>
+              <label>Rajada chega em (s)<input type="number" id="tAirD" min="0" max="600"></label>
+              <label>Rajada dura (s)<input type="number" id="tAirL" min="1" max="600"></label>
+            </div>
+            <p class="hint">Valores estimados. Ajuste conforme o jogo.</p>
+          </details>
+          <p class="hint">Atalho: clique direito (ou segure o dedo) no mapa.</p>
         </section>
 
         <section id="tab-obj" hidden><div id="inspector"></div></section>
         <section id="tab-list" hidden>
-          <div class="row"><label class="chk"><input type="checkbox" id="onlyMine"> só as minhas posições</label></div>
+          <h3 class="sec">No mapa</h3>
+          <div class="row"><label class="chk"><input type="checkbox" id="onlyMine"> Só as minhas posições</label></div>
           <div id="unitList"></div>
         </section>
         <section id="tab-room" hidden><div id="roomInfo"></div></section>
@@ -141,85 +135,81 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 
 <!-- Mapa -->
 <dialog id="dMap">
-  <h3>Mapa e resolução</h3>
+  <h3>Mapa</h3>
   <div id="mapList"></div>
-  <button id="btnOpenMap" class="wide">📂 Abrir imagem de mapa do dispositivo…</button>
-  <hr>
-  <div class="row">
-    <label>Resolução (upscale)
+  <button id="btnOpenMap" class="btn wide"><svg class="ico"><use href="#ph-folder-open"/></svg>Abrir imagem do aparelho</button>
+  <div class="row top-gap">
+    <label class="grow">Resolução (upscale)
       <select id="selRes">
-        <option value="1">1× — original</option>
+        <option value="1">1× (original)</option>
         <option value="2">2×</option>
         <option value="3">3×</option>
         <option value="4">4×</option>
-        <option value="6">6× — ultra</option>
-        <option value="8">8× — máxima</option>
+        <option value="6">6× (ultra)</option>
+        <option value="8">8× (máxima)</option>
       </select>
     </label>
-    <label class="chk"><input type="checkbox" id="optSharp"> nitidez</label>
+    <label class="chk"><input type="checkbox" id="optSharp"> Nitidez</label>
   </div>
-  <label>Escala dos ícones e textos no mapa <span class="inline"><input id="optUi" type="range" min="0.4" max="1.5" step="0.05"><input id="optUiNum" type="number" min="0.4" max="1.5" step="0.05" style="width:70px"></span></label>
-  <p class="hint">Diminua se os ícones e textos estiverem grandes demais na tela (no celular o padrão já é menor). Só afeta este aparelho.</p>
+  <label class="field">Escala dos ícones e textos no mapa
+    <span class="inline"><input id="optUi" type="range" min="0.4" max="1.5" step="0.05"><input id="optUiNum" type="number" min="0.4" max="1.5" step="0.05" class="num"></span></label>
+  <p class="hint">A escala vale só neste aparelho. As marcações usam as coordenadas do mapa original, então mudar a resolução não desloca nada.</p>
   <p class="hint" id="resInfo"></p>
-  <p class="hint">As marcações usam coordenadas do mapa original: mudar a resolução nunca desloca as posições. Só o host escolhe o mapa quando há sala ativa.</p>
-  <div class="actions"><button class="close">Fechar</button></div>
+  <div class="actions"><button class="btn close">Fechar</button></div>
 </dialog>
 
 <!-- Rede -->
 <dialog id="dNet">
-  <h3>Sala / conexão</h3>
+  <h3>Entrar na sala</h3>
   <div id="netForm">
-    <label>Seu nome (aparece nas posições) <input id="inName" maxlength="24" placeholder="Ex.: Silva"></label>
-    <label>Código da sala <span class="inline code"><b class="pre">FM-</b><input id="inRoom" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="1234" autocomplete="off"><button id="btnGenRoom" type="button" title="Sortear código">🎲</button></span></label>
-    <label>Senha (opcional) <input id="inPass" type="password" maxlength="64" autocomplete="off"></label>
+    <label class="field">Seu nome <input id="inName" maxlength="24" placeholder="Ex.: Silva"></label>
+    <label class="field">Código da sala <span class="code"><b class="pre">FM-</b><input id="inRoom" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="1234" autocomplete="off"><button id="btnGenRoom" type="button" class="btn" title="Sortear código" aria-label="Sortear código"><svg class="ico"><use href="#ph-dice-five"/></svg></button></span></label>
+    <label class="field">Senha (opcional) <input id="inPass" type="password" maxlength="64" autocomplete="off"></label>
     <input id="inUrl" type="hidden">
-    <p class="hint">Quem cria a sala primeiro vira <b>host</b> e sobe o plano atual. Os demais só digitam os 4 números do código (ou tocam no link do convite) e recebem o plano.</p>
+    <p class="hint">Quem cria a sala primeiro é o host e envia o plano atual. Os demais digitam os 4 números ou tocam no link do convite.</p>
     <div id="hostBox" hidden>
-      <hr>
-      <button id="btnHostPc" class="wide">🖥 Hospedar sala neste PC</button>
+      <button id="btnHostPc" class="btn wide"><svg class="ico"><use href="#ph-desktop"/></svg>Hospedar sala neste PC</button>
       <p class="hint" id="hostInfo"></p>
-      <button id="btnTunnel" class="wide" hidden>🌐 Abrir para a internet (celulares fora da sua rede)</button>
+      <button id="btnTunnel" class="btn wide" hidden><svg class="ico"><use href="#ph-globe"/></svg>Abrir para a internet</button>
       <p class="hint" id="tunnelInfo"></p>
     </div>
   </div>
-  <div class="actions"><button class="close">Fechar</button><button id="btnConnect" class="primary">Conectar</button></div>
+  <div class="actions"><button class="btn close">Fechar</button><button id="btnConnect" class="btn primary">Entrar</button></div>
 </dialog>
 
-<!-- Compartilhar -->
+<!-- Plano -->
 <dialog id="dShare">
-  <h3>Plano: salvar, carregar e compartilhar</h3>
-  <p class="hint">Sem conexão? Envie o <b>código</b> (cole no Discord/WhatsApp) ou o <b>arquivo .mgplan</b>.</p>
-  <label>Código do plano atual <textarea id="codeOut" rows="3" readonly></textarea></label>
-  <div class="row"><button id="btnCopy">📋 Copiar código</button><button id="btnShareCode">📤 Enviar…</button><button id="btnSaveFile">💾 Salvar arquivo</button></div>
-  <hr>
-  <label>Carregar a partir de um código <textarea id="codeIn" rows="3" placeholder="Cole aqui o código MGP1:…"></textarea></label>
-  <div class="row"><button id="btnLoadCode">Carregar código</button><button id="btnLoadFile">📂 Abrir arquivo…</button></div>
-  <div class="row"><button id="btnClear" class="danger">🗑 Limpar tudo</button></div>
-  <div class="actions"><button class="close">Fechar</button></div>
+  <h3>Salvar ou carregar plano</h3>
+  <p class="hint">Sem sala, envie o código (no Discord ou WhatsApp) ou o arquivo .mgplan.</p>
+  <label class="field">Código do plano atual <textarea id="codeOut" rows="3" readonly></textarea></label>
+  <div class="row"><button id="btnCopy" class="btn"><svg class="ico"><use href="#ph-clipboard"/></svg>Copiar código</button><button id="btnShareCode" class="btn"><svg class="ico"><use href="#ph-paper-plane-tilt"/></svg>Enviar</button><button id="btnSaveFile" class="btn"><svg class="ico"><use href="#ph-download-simple"/></svg>Salvar arquivo</button></div>
+  <label class="field top-gap">Carregar a partir de um código <textarea id="codeIn" rows="3" placeholder="Cole aqui o código MGP1:…"></textarea></label>
+  <div class="row"><button id="btnLoadCode" class="btn">Carregar código</button><button id="btnLoadFile" class="btn"><svg class="ico"><use href="#ph-folder-open"/></svg>Abrir arquivo</button></div>
+  <div class="actions"><button class="btn close">Fechar</button></div>
 </dialog>
 
 <!-- Ícones personalizados -->
 <dialog id="dIcon">
   <h3>Adicionar ícone</h3>
-  <div class="row"><button id="icPick">🖼 Escolher imagem…</button><img id="icPrev" alt="" style="width:64px;height:64px;object-fit:contain;background:#0e120b;border-radius:8px;display:none"></div>
-  <label>Nome <input id="icName" maxlength="40" placeholder="Ex.: Drone"></label>
-  <label>Grupo <select id="icGroup"></select></label>
-  <label id="icNewWrap" hidden>Nome do novo grupo <input id="icNewGroup" maxlength="30" placeholder="Ex.: Equipamentos"></label>
-  <label class="chk"><input type="checkbox" id="icFrame" checked> usar moldura colorida (cor da facção)</label>
-  <p class="hint">Use PNG/SVG com fundo transparente. Sem moldura, a imagem aparece como é e a cor escolhida não altera o ícone. Em uma sala, o ícone é enviado a todos os participantes.</p>
+  <div class="row"><button id="icPick" class="btn"><svg class="ico"><use href="#ph-image"/></svg>Escolher imagem</button><img id="icPrev" alt="" style="width:64px;height:64px;object-fit:contain;display:none"></div>
+  <label class="field">Nome <input id="icName" maxlength="40" placeholder="Ex.: Drone"></label>
+  <label class="field">Grupo <select id="icGroup"></select></label>
+  <label class="field" id="icNewWrap" hidden>Nome do novo grupo <input id="icNewGroup" maxlength="30" placeholder="Ex.: Equipamentos"></label>
+  <label class="chk"><input type="checkbox" id="icFrame" checked> Usar moldura na cor da equipe</label>
+  <p class="hint">Use PNG ou SVG com fundo transparente. Em uma sala, o ícone é enviado a todos.</p>
   <div id="icList"></div>
-  <div class="actions"><button class="close">Fechar</button><button id="icAdd" class="primary">Adicionar</button></div>
+  <div class="actions"><button class="btn close">Fechar</button><button id="icAdd" class="btn primary">Adicionar</button></div>
 </dialog>
 
 <!-- Texto -->
 <dialog id="dText">
   <h3 id="dTextTitle">Texto</h3>
   <textarea id="dTextIn" rows="2"></textarea>
-  <div class="actions"><button class="close">Cancelar</button><button id="dTextOk" class="primary">OK</button></div>
+  <div class="actions"><button class="btn close">Cancelar</button><button id="dTextOk" class="btn primary">Colocar</button></div>
 </dialog>
 
 <script type="module" src="js/ui.js"></script>

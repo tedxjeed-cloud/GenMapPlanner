@@ -1,0 +1,195 @@
+/* Batalha simulada: a mesma folha de mapa do planner, com o mapa no centro e as ordens ao alcance do polegar. */
+#sim{position:fixed;inset:0;z-index:50;background:var(--paper);color:var(--ink);padding:0 var(--sar) 0 var(--sal)}
+
+/* ---------- escolha da partida ---------- */
+.sim-setup{height:100%;overflow-y:auto;padding:calc(10px + var(--sat)) 14px calc(24px + var(--sab))}
+.sim-setup .sim-sheet{max-width:600px;margin:0 auto}
+.sim-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:10px}
+.sim-sheet h2{font-size:24px;font-weight:850;font-stretch:116%;line-height:1.1}
+.sim-sheet h3{font-size:14px;font-weight:800;margin:16px 0 7px}
+.sim-sub{color:var(--ink-2)}
+.sim-note{font-size:12.5px;color:var(--ink-2);margin-top:6px}
+.sim-seg{display:flex;flex-wrap:wrap;gap:6px}
+.sim-seg button{flex:1 1 140px;min-height:42px;padding:6px 10px;box-shadow:inset 0 0 0 1.5px var(--ink);font-weight:650;font-size:13.5px;line-height:1.2}
+.sim-seg button.on{background:var(--ink);color:var(--on-ink)}
+.sim-army{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sim-army select{flex:1;min-width:0;height:40px;padding:0 8px;background:var(--paper-hi);border:1.5px solid var(--ink);border-radius:4px}
+.sim-army>b{font-size:20px;font-weight:850;font-stretch:80%;font-variant-numeric:tabular-nums;min-width:52px;text-align:right}
+.sim-army small,.sim-total small{font-size:12px;font-weight:600;color:var(--ink-2)}
+.tag{display:inline-block;min-width:52px;text-align:center;padding:4px 6px;border-radius:3px;color:#fff;font-weight:800;font-size:12.5px}
+.tag.s0{background:#2f7de1}.tag.s1{background:#d9463f}
+.sim-checks{margin-top:16px;display:flex;flex-direction:column;gap:9px}
+.sim-checks label{display:flex;gap:9px;align-items:flex-start;font-size:13.5px}
+.sim-checks input{width:18px;height:18px;flex:none;accent-color:var(--ink)}
+.sim-go{width:100%;min-height:50px;margin-top:16px;font-size:16px;font-weight:800}
+.sim-sheet details{margin-top:14px;border-top:1px solid var(--rule)}
+.sim-sheet summary{padding:10px 0;font-weight:750;cursor:pointer}
+.sim-help{padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:13.5px}
+.sim-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12.5px}
+.sim-legend span{display:flex;align-items:center;gap:6px}
+.lg{width:14px;height:14px;display:inline-block;background:#2f7de1;border:1.5px solid #0b0d07;border-radius:50%}
+.lg.ring{background:radial-gradient(circle,#2f7de1 0 24%,#fff 25% 46%,#2f7de1 48%)}
+.lg.tri{border:0;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:16px}
+.lg.sq{border-radius:0}
+.lg.med{background:linear-gradient(#fff,#fff) center/70% 22% no-repeat,linear-gradient(#fff,#fff) center/22% 70% no-repeat,#2f7de1}
+.lg.pin{background:radial-gradient(circle,#fff 0 30%,#2f7de1 34%)}
+.lg.en{background:linear-gradient(#ffd83d,#ffd83d) center/45% 45% no-repeat,#2f7de1}
+.sim-open{margin-top:14px;padding:12px;border:2px solid var(--ink);border-radius:6px;background:var(--paper-hi)}
+.sim-open div,#simInvite div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+
+/* janelas por cima (exército e ajuda) */
+.sim-modal{position:absolute;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:calc(10px + var(--sat)) 10px calc(10px + var(--sab));background:rgba(10,12,6,.62)}
+.sim-modal .sim-sheet{width:min(460px,100%);max-height:100%;overflow-y:auto;background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:14px 16px}
+.sim-total{font-size:24px;font-weight:850;font-variant-numeric:tabular-nums}
+.sim-step{display:flex;align-items:center;gap:6px;min-height:42px;border-bottom:1px solid var(--rule)}
+.sim-step span{flex:1;min-width:0;line-height:1.15}
+.sim-step span small{display:block;font-size:11.5px;color:var(--ink-2)}
+.sim-step button{width:38px;height:36px;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sim-step b{width:30px;text-align:center;font-size:18px;font-variant-numeric:tabular-nums}
+
+#simInvite{position:fixed;left:50%;top:calc(8px + var(--sat));transform:translateX(-50%);z-index:55;width:min(440px,94vw);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:12px;box-shadow:0 14px 30px rgba(0,0,0,.4)}
+
+/* ---------- batalha ---------- */
+.sim-battle{display:flex;flex-direction:column;height:100%}
+.sim-top{display:flex;align-items:center;gap:4px;height:calc(52px + var(--sat));padding:var(--sat) 6px 0;border-bottom:2px solid var(--ink);flex:none}
+.sim-top .icb{width:38px;height:38px}
+.sim-score{flex:1;display:flex;align-items:center;justify-content:center;gap:12px;min-width:0}
+.sim-score>span.s0,.sim-score>span.s1{display:flex;align-items:center;gap:6px}
+.sim-score b{font-size:12.5px;font-weight:850}
+.sim-score em{font-style:normal;font-size:23px;line-height:1.15;font-weight:880;font-stretch:72%;font-variant-numeric:tabular-nums;min-width:36px;text-align:center}
+.sim-score .s0 em{box-shadow:inset 0 -4px 0 #2f7de1}
+.sim-score .s1 em{box-shadow:inset 0 -4px 0 #d9463f}
+.sim-flags{display:flex;gap:4px}
+.sim-flags i{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;font-style:normal;font-size:12px;font-weight:850;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sim-flags i.o0{background:#2f7de1;color:#fff;box-shadow:none}
+.sim-flags i.o1{background:#d9463f;color:#fff;box-shadow:none}
+.sim-clock{font-size:17px;font-weight:800;font-stretch:76%;font-variant-numeric:tabular-nums;min-width:44px;text-align:center}
+.sim-spd{height:34px;min-width:34px;font-weight:850;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.sim-logbtn{display:none}
+
+.sim-body{flex:1;display:flex;min-height:0}
+.sim-stage{flex:1;position:relative;min-width:0;min-height:0;overflow:hidden;background:var(--sheet)}
+.sim-stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+
+.sim-feed{position:absolute;left:22px;top:22px;right:54px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;pointer-events:none;z-index:3}
+.sim-feed button{pointer-events:auto;display:flex;gap:7px;align-items:center;max-width:min(100%,430px);text-align:left;padding:4px 9px;border-radius:3px;background:rgba(14,16,10,.85);color:#eceee2;font-size:12px;line-height:1.25}
+.sim-feed button.k-bad{box-shadow:inset 3px 0 0 #ff6a5c}
+.sim-feed button.k-good{box-shadow:inset 3px 0 0 #8fd676}
+.sim-feed button.k-warn{box-shadow:inset 3px 0 0 #ffd83d}
+.sim-feed i,.sim-log i,.sim-sheetlog i{width:7px;height:7px;border-radius:50%;flex:none}
+.sim-battle i.s0{background:#4c97f5}.sim-battle i.s1{background:#f2635b}
+
+.sim-tools{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;z-index:3;background:var(--paper);box-shadow:0 0 0 1.5px var(--ink);border-radius:4px}
+.sim-tools button{width:38px;height:38px;display:grid;place-items:center;border-radius:0}
+.sim-tools button+button{border-top:1px solid var(--rule)}
+.sim-tools button.on{background:var(--ink);color:var(--on-ink)}
+.sim-tools .only-touch{display:none}
+@media (pointer:coarse){.sim-tools .only-touch{display:grid}}
+
+.sim-bottom{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:4}
+.sim-hint{max-width:min(100%,460px);background:var(--ink);color:var(--on-ink);border-radius:4px;padding:6px 12px;font-size:13px;text-align:center}
+.sim-deploy{pointer-events:auto;width:min(100%,520px);display:flex;flex-direction:column;gap:6px;padding:7px;background:var(--paper);border:2px solid var(--ink);border-radius:6px}
+.sim-players{font-size:12.5px;text-align:center}
+.sim-players small{color:var(--ink-2)}
+.sim-deploy .btn{min-height:44px;font-size:15.5px;font-weight:800}
+
+.sim-ctx{position:absolute;z-index:6;display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:max-content;max-width:282px;padding:5px;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.sim-ctx button{width:88px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:5px 2px;font-size:11px;font-weight:650;line-height:1.1;text-align:center}
+
+.sim-sheetlog{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;background:var(--paper)}
+.sim-sheetlog header{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 12px;border-bottom:2px solid var(--ink)}
+.sim-sheetlog>div{flex:1;overflow-y:auto;padding:4px 0}
+
+.sim-end{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(10,12,6,.5)}
+.sim-end .sim-sheet{width:min(420px,100%);max-height:100%;overflow-y:auto;background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:16px}
+.sim-end h2.s0{border-left:9px solid #2f7de1;padding-left:10px}
+.sim-end h2.s1{border-left:9px solid #d9463f;padding-left:10px}
+.sim-end .sim-sub{margin-top:6px}
+.sim-end table{width:100%;border-collapse:collapse;margin:12px 0;font-variant-numeric:tabular-nums}
+.sim-end th,.sim-end td{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:center}
+.sim-end tr th:first-child{text-align:left;font-weight:600}
+.sim-endbtns{display:flex;flex-wrap:wrap;gap:8px}
+.sim-endbtns .btn{flex:1}
+
+/* ---------- painel de comando ---------- */
+.sim-panel{width:340px;flex:none;display:flex;flex-direction:column;min-height:0;border-left:2px solid var(--ink);background:var(--paper)}
+.sim-squads{display:flex;flex-wrap:wrap;gap:4px;padding:8px 8px 4px;flex:none}
+.sim-squads button{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 9px;box-shadow:inset 0 0 0 1.5px var(--ink);font-size:13px;font-weight:700;white-space:nowrap}
+.sim-squads button b{font-size:14px;font-weight:850;font-variant-numeric:tabular-nums}
+.sim-squads button small{font-size:10.5px;font-weight:600;opacity:.65}
+.sim-squads button.on{background:var(--ink);color:var(--on-ink)}
+.sim-squads .sim-switch{color:#fff;box-shadow:none}
+.sim-squads .sim-switch.s0{background:#2f7de1}.sim-squads .sim-switch.s1{background:#d9463f}
+.sim-squads .sim-switch .ico{width:15px;height:15px}
+.sim-watch{font-weight:700;padding:6px 2px}
+.sim-sel{flex:none;display:flex;align-items:center;gap:2px;min-height:46px;padding:2px 6px 4px 10px;border-bottom:2px solid var(--ink)}
+.sim-sel div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.sim-sel b{font-size:16px;font-weight:850;font-stretch:108%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sim-sel span{font-size:12px;color:var(--ink-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.sim-sel em{font-style:normal;color:var(--red);font-weight:700}
+.sim-sel button{width:36px;height:36px;display:grid;place-items:center;flex:none}
+.sim-empty{color:var(--ink-2);font-size:13px;padding:4px 10px}
+.sim-sel .sim-empty{padding:4px 0}
+.sim-tabs{display:flex;flex:none;border-bottom:1px solid var(--rule)}
+.sim-tabs button{flex:1;min-width:0;height:36px;border-radius:0;font-size:12.5px;font-weight:750;font-stretch:88%}
+.sim-tabs button.on{background:var(--ink);color:var(--on-ink)}
+.sim-orders{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:57px;align-content:start;gap:3px;padding:5px;min-height:184px}
+.sim-orders button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;padding:3px 1px;font-size:11.5px;font-weight:650;font-stretch:86%;line-height:1.05;text-align:center}
+.sim-orders button .ico{width:22px;height:22px}
+.sim-orders button b{position:absolute;right:3px;top:2px;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;opacity:.75}
+.sim-orders button.on{background:var(--ink);color:var(--on-ink)}
+.sim-opts{flex:none;display:flex;gap:4px;padding:3px 5px 6px;border-bottom:2px solid var(--ink)}
+.sim-opts select{flex:1;min-width:0;height:34px;padding:0 2px;background:var(--paper-hi);border:1.5px solid var(--ink);border-radius:4px;font-size:12px}
+.sim-opts button{flex:none;display:flex;align-items:center;gap:4px;height:34px;padding:0 7px;box-shadow:inset 0 0 0 1.5px var(--ink);font-size:12px;font-weight:700;white-space:nowrap}
+.sim-opts button[aria-pressed=true]{background:var(--ink);color:var(--on-ink)}
+.sim-opts .ico{width:16px;height:16px}
+.sim-log{flex:1;min-height:40px;overflow-y:auto;padding:4px 0}
+.sim-log button,.sim-sheetlog>div button{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;padding:5px 10px;border-radius:0;font-size:12.5px;line-height:1.3}
+.sim-log time,.sim-sheetlog time{flex:none;font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;padding-top:1px}
+.sim-log i,.sim-sheetlog i{margin-top:5px}
+
+@media (hover:hover){
+  .sim-seg button:not(.on):hover,.sim-squads button:not(.on):not(.sim-switch):hover,.sim-tabs button:not(.on):hover,.sim-orders button:not(.on):not(:disabled):hover,.sim-tools button:not(.on):hover,.sim-ctx button:hover,.sim-log button:hover,.sim-sheetlog button:hover,.sim-step button:not(:disabled):hover,.sim-opts button:not([aria-pressed=true]):hover{background:var(--well)}
+}
+
+/* celular em pé: mapa em cima, comando embaixo */
+@media (max-width:760px) and (min-height:521px){
+  .sim-body{flex-direction:column}
+  .sim-panel{width:100%;border-left:0;border-top:2px solid var(--ink);padding-bottom:var(--sab)}
+  .sim-top{gap:1px;padding-left:3px;padding-right:3px}
+  .sim-top .icb{width:35px}
+  .sim-logbtn{display:grid}
+  .sim-log{display:none}
+  .sim-score{gap:6px}
+  .sim-score b{display:none}
+  .sim-flags{gap:3px}
+  .sim-flags i{width:20px;height:20px;font-size:11px}
+  .sim-squads{flex-wrap:nowrap;overflow-x:auto;padding:5px 6px 3px;scrollbar-width:none}
+  .sim-sel{min-height:42px}
+  .sim-orders{grid-template-columns:repeat(auto-fill,minmax(56px,1fr));grid-auto-rows:53px;gap:2px;padding:4px 3px;min-height:116px}
+  .sim-orders button{font-size:10.5px;font-stretch:80%}
+  .sim-opts{border-bottom:0}
+  .sim-feed{left:18px;top:20px;right:50px}
+}
+/* celular deitado: comando ao lado, compacto */
+@media (max-height:520px){
+  .sim-top{height:calc(44px + var(--sat))}
+  .sim-panel{width:312px;overflow-y:auto;padding-bottom:var(--sab)}
+  .sim-logbtn{display:grid}
+  .sim-log{display:none}
+  .sim-squads{flex-wrap:nowrap;overflow-x:auto;padding:5px 6px 3px;scrollbar-width:none}
+  .sim-squads button{height:30px}
+  .sim-sel{min-height:38px}
+  .sim-tabs button{height:32px}
+  .sim-orders{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:46px;gap:2px;padding:3px;min-height:0}
+  .sim-orders button{font-size:10px;font-stretch:78%;gap:1px}
+  .sim-orders button .ico{width:18px;height:18px}
+}
+
+/* só assistindo: o rádio ocupa o lugar das ordens */
+#sim.watching .sim-tabs,#sim.watching .sim-orders,#sim.watching .sim-opts{display:none}
+
+/* treino e eliminação: só o nome do modo no lugar dos tickets */
+.sim-score em:empty{display:none}
+.sim-mode{font-weight:800;font-size:14px}
+#sim.plain .sim-score b{display:none}
