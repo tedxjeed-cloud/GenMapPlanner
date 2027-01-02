@@ -1,15 +1,26 @@
 // Mapas embutidos, importação de mapas próprios e upscale (Lanczos/bicúbico do navegador + nitidez).
-// lw/lh = tamanho lógico do mapa original: as versões "Upscale" usam as mesmas coordenadas (posições e grade não mudam).
-// grid = padrão de quadrantes do jogo. Sem "grid", vale o padrão geral: colunas A–J × linhas 1–7 dividindo o mapa.
-const KHO = { cols: 10, rows: 7 };                                           // A–J × 1–7 (confere com o jogo)
-const VV = { cols: 7, rows: 7, cw: 139.55, ch: 139.55, x0: 0, y0: -3 };      // A–G × 1–7, célula fixa (a última coluna/linha fica cortada, como no jogo)
+// lw/lh = tamanho lógico do mapa, em que posições, grade e planos salvos são medidos; não muda com a resolução do arquivo.
+const KHO = { cols: 10, rows: 7 };                                            // A–J × 1–7 (confere com o jogo)
+// Valley View no jogo: quadrantes de tamanho fixo, A–G; a última coluna fica cortada e a linha 7 quase fora do mapa.
+const VV = { cols: 7, rows: 7, cw: 139.55, ch: 139.55, x0: 0, y0: -3 };
+// Mapa sem grade própria usa o padrão: A–J × 1–7 dividindo a imagem.
+const mapa = (id, file, name, lw, lh, grid) => ({ id, name, src: `maps/${file}.webp`, thumb: `maps/thumbs/${file}.webp`, lw, lh, ...(grid && { grid }) });
+
 export const BUNDLED = [
-  { id: 'mapa1', name: 'Khokhlovka', src: 'maps/mapa1.webp', grid: KHO },
-  { id: 'mapa1e', name: 'Khokhlovka (Upscale ESRGAN)', src: 'maps/mapa1-esrgan.webp', lw: 1183, lh: 786, grid: KHO },
-  { id: 'mapa2', name: 'Valley View', src: 'maps/mapa2.webp', grid: VV },
-  { id: 'mapa2e', name: 'Valley View (Upscale ESRGAN)', src: 'maps/mapa2-esrgan.webp', lw: 932, lh: 843, grid: VV },
+  mapa('fulda', 'fulda-gap', 'Fulda Gap', 610, 1200),
+  mapa('fuldae', 'fulda-gap-esrgan', 'Fulda Gap (Upscale ESRGAN)', 610, 1200),
+  mapa('mapa1', 'mapa1', 'Khokhlovka', 1183, 786, KHO),
+  mapa('morslingen', 'morslingen', 'Morslingen', 1200, 1154),
+  mapa('mapa2', 'mapa2', 'Valley View', 932, 843, VV),
+  mapa('vavidas', 'vavidas', 'Vavidas', 782, 1200),
+  mapa('vavidase', 'vavidas-esrgan', 'Vavidas (Upscale ESRGAN)', 782, 1200),
+  mapa('wukong', 'wukong-delta', 'Wukong Delta', 1200, 983),
+  mapa('rudna', 'zts-rudna', 'ZTS Rudna', 910, 1200),
+  mapa('rudnae', 'zts-rudna-esrgan', 'ZTS Rudna (Upscale ESRGAN)', 910, 1200),
 ];
-export const MAP_ALIAS = { mapa1e8: 'mapa1e', mapa2e8: 'mapa2e' };  // variantes 8x removidas
+export const DEFAULT_MAP = 'mapa1';
+// variantes retiradas: planos e salas antigos abrem na versão atual do mesmo mapa
+export const MAP_ALIAS = { mapa1e: 'mapa1', mapa1e8: 'mapa1', mapa2e: 'mapa2', mapa2e8: 'mapa2' };
 const lowMem = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.deviceMemory || 8) < 4;
 export const MAX_PIXELS = lowMem ? 64e6 : 150e6; // limite de memória do upscale
 export const MAX_SIDE = 16384;

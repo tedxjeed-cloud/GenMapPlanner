@@ -7,15 +7,14 @@
 Planejador de estratégia sobre mapas, especificamente pretendido pra ser utilizado no Cold War Roblox: posicione cada tropa no mapa, desenhe rotas/setas/áreas e compartilhe o plano com o grupo em tempo real — **Android e Windows (e navegador) na mesma sala**.
 
 ## Recursos
-- **Mapas**: 2 mapas embutidos (`www/maps/`) + abrir qualquer imagem do dispositivo.
+- **Mapas**: 7 mapas do Cold War embutidos (Fulda Gap, Khokhlovka, Morslingen, Valley View, Vavidas, Wukong Delta e ZTS Rudna; Fulda Gap, Vavidas e ZTS Rudna também em "Upscale ESRGAN") + abrir qualquer imagem do dispositivo.
 - **Upscale / resolução**: 1× a 8× (ampliação em passos + nitidez opcional), alterável a qualquer momento. As marcações usam coordenadas do mapa original, então mudar a resolução nunca desloca nada. Zoom até 24× e arrastar com mouse/toque (pinça no celular).
 - **Campo de visão (cone)** opcional por unidade (aba **Editar** ou botão direito → *Ligar campo de visão*): para recon, alcance de MG etc. É translúcido (slider de opacidade), tem alcance e abertura ajustáveis e, com a unidade selecionada, dá para arrastar a ponta de cada lado separadamente (e a bolinha do meio gira o cone). Sincroniza com a sala; unidades sem a opção ligada não mostram nada. **LoS quebrado**: cada ponta/ponto do cone é independente (dá para pôr/tirar pontos). **Obstáculos** (**Desenhar → Obstáculo**: parede ou bloco) bloqueiam a visão dos cones que tiverem “bloqueado por obstáculos” ligado.
 - **Símbolos militares no padrão APP-6 (NATO)**: fuzileiro, TL/SL/PL, comandante, AT, MG, AR, granadeiro, DM, sniper, recon, rádio (RTO), médico, engenheiro, suprimentos, tanque, blindado, caminhão, veículo leve, ponto de encontro, objetivo, CP, perigo/IED. 8 cores (vermelho = inimigo, losango).
 - Cada unidade tem **nome (rótulo)** — defina em "Nome e tamanho dos próximos" antes de colocar (numera sozinho: Alpha-1, Alpha-2…) ou edite depois na aba **Editar**; dá para ocultar os nomes no mapa. Também: **rótulo, jogador responsável, direção e observações**. A lista **No mapa** (aba Editar) mostra tudo; "Só as minhas posições" mostra onde *você* deve ficar (suas unidades ganham uma marca amarela no mapa).
 - **Ordens, sinais e apoio de fogo (aba Ordens)**: ordens para a equipe (avançar, segurar, atacar, recuar, reunir, reconhecer, pedir artilharia/rajada) e sinais de inimigo ("inimigo aqui" e "vieram de → até") aparecem para todos como marcador temporário de **1 minuto**, que se esvazia conforme o tempo passa (sinais sempre no tamanho 0,20). O radioman marca **Artilharia** / **Rajada aérea** com contagem até chegar e tempo restante; ao acabar, some sozinho. Um "pedido" pode ser atendido com um toque (vira chamado). Os tempos são **estimados e editáveis** (não são valores oficiais do jogo). Tudo funciona mesmo com a sala em somente leitura.
 - **Atalhos rápidos**: clique direito no mapa (PC) ou segure o dedo (celular) abre o menu de ordens/sinais/apoio. **Dois dedos** movem/ampliam o mapa sem desenhar. **Limpar tudo** fica no menu **⋮** (com confirmação; ↶ desfaz), junto com o **modo noite**.
-- **Desenhar**: mão livre, linha, **seta de movimento**, área circular ou quadrada, texto e obstáculos. Também: **Apagar**, **Ping** (ou Alt+clique), grade de coordenadas (A1…) e desfazer/refazer.
-- **Simulação de batalha** (menu **⋮ → Simular batalha**): veja a seção abaixo.
+- **Desenhar**: mão livre, linha, **seta de movimento**, área circular ou quadrada, texto e obstáculos (parede, bloco e barreira anti-blindado). Também: **Apagar**, **Ping** (ou Alt+clique), grade de coordenadas (A1…) e desfazer/refazer.
 - **Sala em tempo real** (código de 4 números + senha opcional): todos veem as marcações, cursores e pings uns dos outros. O host pode travar a edição (somente leitura) e remover jogadores.
 - **Sem conexão?** Menu **⋮ → Salvar ou carregar plano**: copie um **código de texto** (`MGP1:…`, cabe no Discord) ou salve/abra um **arquivo `.mgplan`**. Há também autosave local.
 
@@ -29,23 +28,13 @@ O primeiro a criar o código vira host e envia o plano atual; os demais recebem 
 
 > O app Android **entra** em salas, mas não **hospeda** (hospede no PC).
 
-## Simulação de batalha
-Um modo de jogo para testar planos e treinar ordens, dentro do app (**⋮ → Simular batalha**).
-- **Até 40 por lado**, NATO e PACT, contando os tripulantes dos veículos (cada **IFV** usa 2).
-- Contra o computador, você comandando os dois lados, só assistindo, ou um contra o outro na mesma sala. Dá para usar as posições do plano atual.
-- Você ordena e as tropas obedecem: avançar, recuar, segurar, suprimir, fumaça, cavar, tratar, embarcar, artilharia, ataque aéreo, engenharia e outras. Acelera até 8×.
-- **Só anti-tanque danifica blindado**: cada foguete rola acerto, penetração e o que foi atingido.
-- **Barreira anti-blindado** segura veículo e deixa infantaria passar (ordem de engenharia na batalha, ou **Desenhar → Obstáculo → Anti-blindado** no planner).
-- Vitória por pontos de controle, por eliminação, ou treino sem fim. Alcances, danos e tempos são estimativas, não dados do jogo.
-- Na sala, todos precisam da mesma versão e quem abriu a batalha precisa manter o app aberto.
-
 ## Compilar
 ```bash
 npm install
 # Android (precisa JDK 21, Android SDK e Node >= 24)
 npx cap sync android && cd android && ./gradlew assembleDebug
 #   -> android/app/build/outputs/apk/debug/app-debug.apk
-# Windows (gera dist/MapGenPlanner-v2.0.1-win32-x64.zip; roda em Linux/Mac/Win)
+# Windows (gera dist/MapGenPlanner-v2.0.2-win32-x64.zip; roda em Linux/Mac/Win)
 tools/build-desktop.sh win32
 # Servidor / versão web
 npm start
@@ -54,7 +43,7 @@ O workflow `.github/workflows/build.yml` gera o APK e o zip do Windows no GitHub
 
 - **Ícones próprios**: botão "Adicionar ícone próprio" (aba Unidades) — escolha uma imagem, nome, grupo (existente ou novo) e se usa moldura colorida. Os ícones são enviados a todos na sala e vão junto no plano/código.
 
-Estrutura: `www/` (app, HTML/JS puro; simulação em `www/js/sim/`), `server/` (salas), `worker/` (diretório de códigos), `desktop/` (Electron), `android/` (Capacitor), `tools/` (ícones e build).
+Estrutura: `www/` (app, HTML/JS puro; a simulação de batalha, hoje desligada, em `www/js/sim/`), `server/` (salas), `worker/` (diretório de códigos), `desktop/` (Electron), `android/` (Capacitor), `tools/` (ícones e build).
 
 ## Transparência / segurança
 - Código aberto neste repositório (HTML/JS puro em `www/`, servidor em `server/relay.js`, shell desktop em `desktop/`). Não há anúncios, contas nem coleta de dados.
@@ -94,3 +83,8 @@ No app de Windows: **Hospedar sala neste PC → "Abrir para a internet"**. O app
 - Interface refeita, pensada no celular, com símbolos militares (APP-6) e modo noite.
 - **Simulação de batalha** (ver acima), com IFVs como blindado.
 - Barreira anti-blindado nos obstáculos do planner.
+
+## v2.0.2
+- Mapas do Cold War incluídos: Fulda Gap, Morslingen, Vavidas, Wukong Delta e ZTS Rudna. Fulda Gap, Vavidas e ZTS Rudna também em "Upscale ESRGAN".
+- Khokhlovka e Valley View com imagens novas, mais nítidas, no mesmo enquadramento (planos salvos continuam no lugar). As versões upscale antigas dos dois saíram.
+- A simulação de batalha da 2.0.1 está desligada nesta versão.

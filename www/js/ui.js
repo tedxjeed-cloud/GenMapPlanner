@@ -3,7 +3,7 @@ import { now, S, on, emit, applyOps, commit, live, pushUndo, undo, redo, canUndo
 import { ICONS, CATS, COLORS, ICON_BY_ID, iconUri, registerIcon, removeIcon, customIcons } from './icons.js';
 import { defaultFov, fovToBroken, fovToCone, fovRotate, fovMid, fovAddPoint, fovRemovePoint, setGrid, gridInfo, setUiScale, setTheme, setInset, initCanvas, hooks, setMapBitmap, fitView, zoomAt, centerOn, redraw, addPing, setCursor, gridRef, placeMark, placeCall, toMap } from './canvas.js';
 import { MARKS, CALLS, ARTY_R, TIMING_DEFAULT, fmtAge, isExpired, endTime, markIconUrl } from './marks.js';
-import { BUNDLED, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
+import { BUNDLED, DEFAULT_MAP, MAP_ALIAS, loadImage, buildMapBitmap, fileToMapData, maxFactor } from './maps.js';
 import { Net, normalizeUrl, resolveCode, extractCode } from './net.js';
 import { buildPlan, parsePlan, planToCode, codeToPlan, saveFile, shareText, pickFile, readText, autosave, loadAutosave, backupBeforeJoin } from './plan.js';
 
@@ -75,7 +75,7 @@ async function rebuildBitmap(keepView, tk = mapToken) {
   busy(false);
 }
 function renderMapList() {
-  $('#mapList').innerHTML = BUNDLED.map((b) => `<div class="m ${S.mapRef && S.mapRef.id === b.id ? 'on' : ''}" data-id="${b.id}"><img src="${b.src}" alt=""><div>${esc(b.name)}</div></div>`).join('') +
+  $('#mapList').innerHTML = BUNDLED.map((b) => `<div class="m ${S.mapRef && S.mapRef.id === b.id ? 'on' : ''}" data-id="${b.id}"><img src="${b.thumb}" alt=""><div>${esc(b.name)}</div></div>`).join('') +
     (S.mapRef && S.mapRef.data ? `<div class="m on"><div style="width:74px;display:grid;place-items:center">${ph('image')}</div><div>${esc(S.mapRef.name)} (personalizado)</div></div>` : '');
   $$('#mapList .m[data-id]').forEach((el) => (el.onclick = async () => {
     if (!mapAllowed()) return;
@@ -84,7 +84,7 @@ function renderMapList() {
   }));
 }
 const mapAllowed = () => { if (S.connected && !S.isHost) { toast('Só o host pode trocar o mapa da sala'); return false; } return true; };
-$('#btnMap').onclick = () => { renderMapList(); $('#selRes').value = prefs.res; $('#optSharp').checked = prefs.sharp; $('#dMap').showModal(); };
+$('#btnMap').onclick = () => { renderMapList(); $('#selRes').value = prefs.res; $('#optSharp').checked = prefs.sharp; $('#dMap').showModal(); $('#mapList .m.on')?.scrollIntoView({ block: 'nearest' }); };
 $('#selRes').onchange = async (e) => { prefs.res = e.target.value; store.set('res', prefs.res); await rebuildBitmap(true); };
 $('#optSharp').onchange = async (e) => { prefs.sharp = e.target.checked; store.set('sharp', prefs.sharp); await rebuildBitmap(true); };
 $('#btnOpenMap').onclick = async () => {
@@ -134,7 +134,7 @@ function toolHintText(t) {
   if (t === 'call') return S.callType === 'air' ? 'Rajada aérea: arraste da entrada até o fim' : 'Artilharia: toque no alvo (arraste = raio)';
   if (t === 'unit') return 'Toque no mapa para colocar (arraste = direção)';
   if (t === 'pan') return 'Arraste para mover o mapa';
-  if (t === 'block') return S.blockShape === 'at' ? 'Arraste a barreira. Nas batalhas simuladas, veículo não passa; a visão fica livre.' : (S.blockShape === 'rect' ? 'Arraste uma área' : 'Arraste uma parede') + '. Ela bloqueia o campo de visão.';
+  if (t === 'block') return S.blockShape === 'at' ? 'Arraste a barreira. Ela marca onde veículo não passa; a visão fica livre.' : (S.blockShape === 'rect' ? 'Arraste uma área' : 'Arraste uma parede') + '. Ela bloqueia o campo de visão.';
   return '';
 }
 function setTool(t) {
@@ -402,7 +402,7 @@ function renderInspector(force) {
       if (call) h += `<label class="field">Observação<input data-f="note" value="${esc(o.note)}" placeholder="Ex.: confirmar com o líder"></label>`;
       h += `<div class="row">${o.type === 'req_arty' || o.type === 'req_air' ? '<button id="cAtend" class="btn primary">' + ph('broadcast') + 'Atender: chamar agora</button>' : ''}<button id="cDel" class="btn danger">${ph('trash')}Remover</button></div>`;
     } else if (o.k === 'block' && o.shape === 'at') {
-      h += `<p class="hint">Barreira anti-blindado: nas batalhas simuladas, nenhum veículo passa por ela. Não bloqueia a visão. Arraste as alças brancas para ajustar as pontas.</p>
+      h += `<p class="hint">Barreira anti-blindado: marca onde nenhum veículo passa. Não bloqueia a visão. Arraste as alças brancas para ajustar as pontas.</p>
       <div class="row"><label>Tamanho dos cavaletes<span class="inline"><input type="range" data-f="th" min="2" max="14" step="0.5" value="${o.th ?? 5}"><input type="number" data-f="th" min="1" max="40" step="0.5" value="${o.th ?? 5}" style="width:68px"></span></label></div>
       <div class="row"><label>Opacidade (0 = invisível, mas continua barrando)<input type="range" data-f="op" min="0" max="1" step="0.05" value="${o.op ?? 1}"></label></div>`;
     } else if (o.k === 'block') {
@@ -515,6 +515,8 @@ const net = new Net({ onMessage, onStatus });
 const dsk = window.desktop || null;
 
 // ---------- batalha simulada (carregada só quando alguém usa) ----------
+// Desligada nesta versão: o código fica em js/sim/. Para voltar, troque para true (os mapas novos não têm terreno traçado).
+const SIM = false;
 let simLoad = null;
 const loadSim = () => (simLoad ||= import('./sim/screen.js'));
 const simCtx = {
@@ -534,8 +536,7 @@ function openSim() {
   if (!baseImg) return toast('Espere o mapa carregar');
   loadSim().then((x) => x.open(simCtx)).catch((e) => { console.error(e); toast('Não consegui abrir a batalha: ' + e.message, 5000); });
 }
-$('#btnSim').onclick = openSim;
-$('#btnSimTop').onclick = openSim;
+for (const b of [$('#btnSim'), $('#btnSimTop')]) { if (SIM) b.onclick = openSim; else b.remove(); }
 
 function netLabel(st) {
   if (st === 'open') return `<small>sala</small><b>${esc(String(S.room || '').replace('FM-', ''))}</b><small>${S.users.length} ${S.users.length === 1 ? 'pessoa' : 'pessoas'}</small>`;
@@ -591,7 +592,7 @@ let autoT; on('changed', () => { clearTimeout(autoT); autoT = setTimeout(autosav
 async function onMessage(m) {
   switch (m.t) {
     case 'welcome': await onWelcome(m); if (simLoad) simLoad.then((x) => x.onReconnect()); break;
-    case 'sim': loadSim().then((x) => x.onNet(m, simCtx)).catch((e) => console.error(e)); break;
+    case 'sim': if (SIM) loadSim().then((x) => x.onNet(m, simCtx)).catch((e) => console.error(e)); break;
     case 'icon': registerIcon(m.icon); saveIcons(); buildPalette(); redraw(); break;
     case 'ops': {
       const fresh = m.ops.filter((op) => op.a === 'set' && (op.o.k === 'call' || op.o.k === 'mark') && !S.objects.has(op.o.id) && !S.tomb.has(op.o.id) && now() - (op.o.t || 0) < 15000).map((op) => op.o);
@@ -777,7 +778,7 @@ $('#cv').addEventListener('pointerdown', (e) => {
   setUi(store.get('uiscale', uiDefault())); setUSize(S.opts.size); buildPalette(); setTool('select'); updateUndo(); renderRoom(); renderInspector(true);
   $('#btnGrid').setAttribute('aria-pressed', String(S.grid));
   const saved = loadAutosave();
-  await setMap(saved && saved.map ? saved.map : { id: BUNDLED[0].id, name: BUNDLED[0].name });
+  await setMap(saved && saved.map ? saved.map : { id: DEFAULT_MAP });
   if (saved && saved.objects) { replaceLocal(saved.objects); resetHistory(); }
   fitView();
   if ('serviceWorker' in navigator && 0) navigator.serviceWorker.register('sw.js');
